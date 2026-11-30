@@ -134,6 +134,66 @@ function assert(cond, msg) {
   assert(q.countPending() === 1, 'Only result operation should remain pending');
   console.log('✓ Server ID mapping across SQLite DataStore and OperationQueue passed');
 
+  // 5. Server-Authoritative Merge & Orphan Pruning with Queue Preservation
+  console.log('5. Testing server-authoritative sync pruning & queue preservation...');
+  // Add a local un-synced test that has an operation in queue
+  const pendingOfflineTestId = 'pending-offline-tst-100';
+  const pendingOfflineClientId = 'pending-cid-100';
+  const pendingLocalTest = {
+    id: pendingOfflineTestId,
+    client_id: pendingOfflineClientId,
+    patient: 'pat-1',
+    testType: 'Lipid Profile',
+    status: 'Payment Area'
+  };
+  const testsBefore = ds.getCollection('tests');
+  testsBefore.push(pendingLocalTest);
+  ds.setCollection('tests', testsBefore);
+
+  // Add pending op for this test
+  q.add({ method: 'POST', url: 'http://127.0.0.1:3000/tests', body: { id: pendingOfflineTestId, client_id: pendingOfflineClientId, testType: 'Lipid Profile' } });
+
+  // Add an orphan test that does NOT exist on server and has NO pending op in queue
+  const orphanTestId = 'stale-orphan-tst-200';
+  const orphanTest = {
+    id: orphanTestId,
+    patient: 'pat-2',
+    testType: 'Fasting Blood Sugar',
+    status: 'Doctor Lorenzo'
+  };
+  const testsWithOrphan = ds.getCollection('tests');
+  testsWithOrphan.push(orphanTest);
+  ds.setCollection('tests', testsWithOrphan);
+
+  assert(ds.getCollection('tests').some(t => t.id === orphanTestId), 'Orphan test should exist before merge');
+  assert(ds.getCollection('tests').some(t => t.id === pendingOfflineTestId), 'Pending test should exist before merge');
+
+  // Build preserveIds from queue
+  const pendingOps = q.getPending();
+  const preserveIds = new Set();
+  for (const op of pendingOps) {
+    if (op && op.body) {
+      if (op.body.id) preserveIds.add(String(op.body.id));
+      if (op.body.client_id) preserveIds.add(String(op.body.client_id));
+      if (op.body.testId) preserveIds.add(String(op.body.testId));
+    }
+  }
+
+  // Simulate server sending updated tests collection (which only contains tst-1, tst-2, serverAssignedTstId)
+  const incomingServerTests = [
+    { id: 'tst-1', testId: 'T-001', patient: 'pat-1', testType: 'CBC', status: 'Completed' },
+    { id: 'tst-2', testId: 'T-002', patient: 'pat-2', testType: 'Urinalysis', status: 'Completed' },
+    { id: serverAssignedTstId, testId: 'T-888', patient: serverAssignedPatId, testType: 'Blood Typing', status: 'Completed' }
+  ];
+
+  ds.mergeCollection('tests', incomingServerTests, 'id', preserveIds);
+
+  const testsAfter = ds.getCollection('tests');
+  assert(!testsAfter.some(t => t.id === orphanTestId), 'Stale orphan test MUST be pruned from local SQLite');
+  assert(testsAfter.some(t => t.id === pendingOfflineTestId), 'Pending offline test MUST be preserved by preserveIds');
+  assert(testsAfter.find(t => t.id === 'tst-1').status === 'Completed', 'Incoming server test update must be applied');
+  console.log('✓ Server-authoritative merge correctly pruned orphan test and preserved pending offline test');
+
   // Cleanup
   try { fs.rmSync(tmpRoot, { recursive: true, force: true }); } catch (e) {}
   console.log('=== ALL INTEGRATED TESTS PASSED SUCCESSFULLY ===');

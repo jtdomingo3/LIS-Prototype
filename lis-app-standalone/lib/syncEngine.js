@@ -295,7 +295,20 @@ class SyncEngine {
           if (!result) throw lastErr || new Error('no-data');
           if (!result || typeof result !== 'object') return { success: false, reason: 'invalid-json' };
 
-          // Merge known collections (best-effort) or replace when requested
+          // Extract IDs currently pending in the offline queue to preserve un-replayed local items
+          const pendingOps = (this.queue && typeof this.queue.getPending === 'function') ? this.queue.getPending() : [];
+          const preserveIds = new Set();
+          for (const op of pendingOps) {
+            if (op && op.body && typeof op.body === 'object') {
+              if (op.body.id) preserveIds.add(String(op.body.id));
+              if (op.body.patientId) preserveIds.add(String(op.body.patientId));
+              if (op.body.testId) preserveIds.add(String(op.body.testId));
+              if (op.body.client_id) preserveIds.add(String(op.body.client_id));
+              if (op.body.clientId) preserveIds.add(String(op.body.clientId));
+            }
+          }
+
+          // Merge known collections or replace when requested
           const collections = ['users', 'patients', 'tests', 'templates', 'counters', 'inventory', 'inventory_batches', 'inventory_transactions', 'equipment', 'equipment_logs', 'qc_controls', 'qc_entries', 'neqas_records', 'consultations', 'expenses', 'revenue_entries', 'cost_per_test', 'employees', 'payroll_records', 'hr_documents', 'leave_records', 'dtr_records', 'philhealth_records', 'healthcard_records'];
           let imported = 0;
           for (const col of collections) {
@@ -303,7 +316,7 @@ class SyncEngine {
               if (opts && opts.replace) {
                 this.dataStore.setCollection(col, result[col]);
               } else {
-                this.dataStore.mergeCollection(col, result[col]);
+                this.dataStore.mergeCollection(col, result[col], 'id', preserveIds);
               }
               imported += result[col].length;
             } else if (result[col] && typeof result[col] === 'object' && col === 'counters') {
