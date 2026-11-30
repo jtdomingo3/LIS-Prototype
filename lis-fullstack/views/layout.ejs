@@ -1979,7 +1979,11 @@
                                     if (!isExplicitlyOff && isLivePage && !isUserEditing && !isEditingPage && !isPageUnloading) {
                                         if (window._sseRefreshTimer) clearTimeout(window._sseRefreshTimer);
                                         const elapsed = Date.now() - _pageLoadTs;
-                                        const delay = elapsed < RELOAD_COOLDOWN_MS ? Math.max(300, RELOAD_COOLDOWN_MS - elapsed) : 300;
+                                        let delay = elapsed < RELOAD_COOLDOWN_MS ? Math.max(300, RELOAD_COOLDOWN_MS - elapsed) : 300;
+                                        if (window._lastNotifSoundTs) {
+                                            const soundElapsed = Date.now() - window._lastNotifSoundTs;
+                                            if (soundElapsed < 1800) delay = Math.max(delay, 1800 - soundElapsed);
+                                        }
                                         window._sseRefreshTimer = setTimeout(() => {
                                             if (isPageUnloading) return;
                                             isPageUnloading = true;
@@ -2050,7 +2054,34 @@
                             // play sound (best-effort) unless muted
                             try {
                                 const muted = (function(){ try { return localStorage.getItem('notif-muted') === '1'; } catch(e){ return false; } })();
-                                if (!muted && sound && typeof sound.play === 'function') { sound.currentTime = 0; sound.play().catch(()=>{}); }
+                                if (!muted) {
+                                    window._lastNotifSoundTs = Date.now();
+                                    const playFallbackChime = () => {
+                                        try {
+                                            const AC = window.AudioContext || window.webkitAudioContext;
+                                            if (!AC) return;
+                                            const ctx = new AC();
+                                            const osc = ctx.createOscillator();
+                                            const gain = ctx.createGain();
+                                            osc.type = 'sine';
+                                            osc.frequency.setValueAtTime(880, ctx.currentTime);
+                                            osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+                                            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                                            osc.connect(gain);
+                                            gain.connect(ctx.destination);
+                                            osc.start();
+                                            osc.stop(ctx.currentTime + 0.36);
+                                        } catch (_) {}
+                                    };
+                                    if (sound && typeof sound.play === 'function') {
+                                        sound.currentTime = 0;
+                                        const p = sound.play();
+                                        if (p && typeof p.catch === 'function') p.catch(playFallbackChime);
+                                    } else {
+                                        playFallbackChime();
+                                    }
+                                }
                             } catch(e){}
                             // auto-refresh live list pages (Reception, Patients, Tests & Results, Dashboard, Inventory)
                             try {

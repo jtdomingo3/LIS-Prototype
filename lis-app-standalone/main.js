@@ -3,6 +3,8 @@
  */
 
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, session } = require('electron');
+// Allow notification & kiosk audio playback without requiring a fresh user gesture after page reloads
+try { app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); } catch (_) {}
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
