@@ -178,6 +178,11 @@ const suites = [
     name: 'Standalone Workstation Pairing & Server Sync E2E Suite',
     file: 'standalone-server-pairing-e2e.test.js',
     scope: 'Workstation Pairing, Dynamic Bcrypt Auth, Full Database Export/Import, Offline Mutation Replay'
+  },
+  {
+    name: 'Offsite Package Sync & Conflict Resolution Suite',
+    file: 'offsite-package-sync-conflicts.test.js',
+    scope: 'Offsite Employment Packages, Non-destructive Unique ID Adjustments, Multi-test Batch Mapping & Replay'
   }
 ];
 

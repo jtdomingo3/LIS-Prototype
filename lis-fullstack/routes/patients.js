@@ -348,8 +348,12 @@ router.post('/', requireAuth, canAccessPatient, [
         return false;
       }
     });
-    const seq = (patientsToday.length || 0) + 1;
-    const patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    let seq = (patientsToday.length || 0) + 1;
+    let patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    while (await Patient.findOne({ patientCode })) {
+      seq++;
+      patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    }
 
     // Determine area mapping from selected tests using an explicit map
     function mapTestToArea(testLabel) {
@@ -427,8 +431,20 @@ router.post('/', requireAuth, canAccessPatient, [
       if (forSendOutSelected && !finalRequiredAreas.includes('Sendout')) finalRequiredAreas.push('Sendout');
     }
 
+    let patientDbId = req.body.id || req.body._id || undefined;
+    if (patientDbId) {
+      const existingPt = await Patient.findById(patientDbId);
+      if (existingPt) {
+        const clientMatches = (req.body.client_id && existingPt.client_id && existingPt.client_id === req.body.client_id);
+        const nameMatches = existingPt.firstName === safeFirstName && existingPt.lastName === safeLastName;
+        if (!clientMatches && !nameMatches) {
+          try { patientDbId = require('crypto').randomUUID(); } catch (e) { patientDbId = 'pat-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); }
+        }
+      }
+    }
+
     const patient = new Patient({
-      id: req.body.id || req.body._id || undefined,
+      id: patientDbId,
       patientId,
       patientCode,
       firstName: safeFirstName,

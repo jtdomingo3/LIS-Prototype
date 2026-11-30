@@ -810,9 +810,6 @@ class SyncEngine {
       const segs = pathname.replace(/\/$/,'').split('/').filter(Boolean);
       if (!segs.length) return;
 
-      const serverId = this._extractServerIdFromReplay(replayResult);
-      if (!serverId) return;
-
       let collection = (segs.length === 1) ? segs[0] : null; // e.g. 'patients' or 'tests'
       if (collection === 'philhealth') collection = 'philhealth_records';
       if (collection === 'healthcard') collection = 'healthcard_records';
@@ -823,21 +820,92 @@ class SyncEngine {
 
       // Prefer deterministic mapping when server echoed back a client_id in JSON response
       let clientId = null;
+      let parsed = null;
       try {
         if (replayResult && replayResult.body) {
-          const raw = typeof replayResult.body === 'string' ? replayResult.body.trim() : replayResult.body;
-          if (raw) {
-            const parsed = (typeof raw === 'string' && (raw.startsWith('{') || raw.startsWith('['))) ? JSON.parse(raw) : raw;
-            if (parsed) {
-              if (Array.isArray(parsed) && parsed.length) {
-                clientId = parsed[0] && (parsed[0].client_id || parsed[0].clientId) ? (parsed[0].client_id || parsed[0].clientId) : clientId;
-              } else if (parsed.client_id || parsed.clientId) {
-                clientId = parsed.client_id || parsed.clientId;
-              }
+          if (typeof replayResult.body === 'object' && replayResult.body !== null) {
+            parsed = replayResult.body;
+          } else if (typeof replayResult.body === 'string') {
+            const raw = replayResult.body.trim();
+            if (raw.startsWith('{') || raw.startsWith('[')) parsed = JSON.parse(raw);
+          }
+          if (parsed) {
+            if (Array.isArray(parsed) && parsed.length) {
+              clientId = parsed[0] && (parsed[0].client_id || parsed[0].clientId) ? (parsed[0].client_id || parsed[0].clientId) : clientId;
+            } else if (parsed.client_id || parsed.clientId) {
+              clientId = parsed.client_id || parsed.clientId;
             }
           }
         }
       } catch (e) { /* ignore parse errors */ }
+
+      // Specialized Multi-Test Package Mapping for Employment Packages / Batched Tests
+      let testItems = [];
+      if (Array.isArray(parsed)) {
+        testItems = parsed;
+      } else if (parsed && Array.isArray(parsed.tests)) {
+        testItems = parsed.tests;
+      }
+
+      if (collection === 'tests' && testItems.length > 0) {
+        const localTests = (this.dataStore && typeof this.dataStore.getCollection === 'function')
+          ? (this.dataStore.getCollection('tests') || [])
+          : [];
+        let anyMapped = false;
+        for (const srvTest of testItems) {
+          if (!srvTest) continue;
+          const sId = srvTest.id || srvTest._id;
+          const sTestId = srvTest.testId;
+          const sClientId = srvTest.client_id || srvTest.clientId;
+          if (!sId && !sTestId) continue;
+
+          // Find corresponding local test
+          let localTest = null;
+          if (sClientId) {
+            localTest = localTests.find(t => t && (t.client_id === sClientId || t.clientId === sClientId || t.id === sClientId));
+          }
+          if (!localTest && sTestId) {
+            localTest = localTests.find(t => t && t.testId === sTestId);
+          }
+          if (!localTest && sId) {
+            localTest = localTests.find(t => t && t.id === sId);
+          }
+
+          if (localTest) {
+            const oldLocalId = localTest.id;
+            const oldTestId = localTest.testId;
+
+            // 1. Map ID if server assigned a new/different UUID
+            if (sId && oldLocalId && oldLocalId !== sId) {
+              this.queue.replaceTempId(oldLocalId, sId);
+              if (this.dataStore && this.dataStore.db && this.dataStore.db.deleteTest) {
+                try { this.dataStore.db.deleteTest(oldLocalId); } catch (_) {}
+              }
+              localTest.id = sId;
+              if (!localTest.client_id) localTest.client_id = oldLocalId;
+              console.log(`[Sync] mapped local test id ${oldLocalId} -> server id ${sId}`);
+              anyMapped = true;
+            }
+
+            // 2. Automatically propagate adjusted testId if server resolved a collision
+            if (sTestId && oldTestId && oldTestId !== sTestId) {
+              console.log(`[Sync] Automatically adjusted testId for ${localTest.testType || 'Test'}: local ${oldTestId} -> server ${sTestId}`);
+              this.queue.replaceTempId(oldTestId, sTestId);
+              localTest.testId = sTestId;
+              anyMapped = true;
+            }
+
+            // Save updated test record to local SQLite
+            if (this.dataStore && this.dataStore.db && this.dataStore.db.upsertTest) {
+              try { this.dataStore.db.upsertTest(localTest); } catch (_) {}
+            }
+          }
+        }
+        if (anyMapped) return;
+      }
+
+      const serverId = this._extractServerIdFromReplay(replayResult);
+      if (!serverId) return;
 
       let localId = null;
       if (clientId && this.dataStore) {
@@ -855,32 +923,68 @@ class SyncEngine {
         console.log(`[Sync] no matching local ${collection} record found for queued operation; server id=${serverId}`);
         return;
       }
-      if (localId === serverId) return;
-      const replaced = this.queue.replaceTempId(localId, serverId);
-      if (replaced) console.log(`[Sync] mapped local ${collection} id ${localId} -> server id ${serverId}`);
+      if (localId !== serverId) {
+        const replaced = this.queue.replaceTempId(localId, serverId);
+        if (replaced) console.log(`[Sync] mapped local ${collection} id ${localId} -> server id ${serverId}`);
+      }
 
-      // Immediately re-key local record in SQLite / DataStore to prevent duplicate entry
+      // Immediately re-key local record in SQLite / DataStore to prevent duplicate entry & sync adjusted sequences
       if (this.dataStore && this.dataStore.db) {
         try {
           if (collection === 'patients') {
             const list = this.dataStore.getCollection('patients') || [];
-            const pt = list.find(p => p && (p.id === localId || p.id === String(localId)));
+            const pt = list.find(p => p && (p.id === localId || p.id === String(localId) || (serverId && (p.id === serverId || p.id === String(serverId)))));
             if (pt) {
-              if (this.dataStore.db.deletePatient) this.dataStore.db.deletePatient(localId);
-              pt.id = serverId;
-              if (!pt.client_id) pt.client_id = localId;
+              const oldPatientCode = pt.patientCode;
+              const oldPatientId = pt.patientId;
+              const serverPatientCode = parsed && parsed.patientCode;
+              const serverPatientId = parsed && parsed.patientId;
+
+              if (localId !== serverId) {
+                if (this.dataStore.db.deletePatient) this.dataStore.db.deletePatient(localId);
+                pt.id = serverId;
+                if (!pt.client_id) pt.client_id = localId;
+              }
+
+              // Propagate server-adjusted patientCode if collision was resolved
+              if (serverPatientCode && oldPatientCode && oldPatientCode !== serverPatientCode) {
+                console.log(`[Sync] Automatically adjusted patientCode: local ${oldPatientCode} -> server ${serverPatientCode}`);
+                this.queue.replaceTempId(oldPatientCode, serverPatientCode);
+                pt.patientCode = serverPatientCode;
+              }
+
+              // Propagate server-adjusted patientId if collision was resolved
+              if (serverPatientId && oldPatientId && oldPatientId !== serverPatientId) {
+                console.log(`[Sync] Automatically adjusted patientId: local ${oldPatientId} -> server ${serverPatientId}`);
+                this.queue.replaceTempId(oldPatientId, serverPatientId);
+                pt.patientId = serverPatientId;
+              }
+
               if (this.dataStore.db.upsertPatient) this.dataStore.db.upsertPatient(pt);
             }
           } else if (collection === 'tests') {
             const list = this.dataStore.getCollection('tests') || [];
-            const t = list.find(it => it && (it.id === localId || it.id === String(localId)));
+            const t = list.find(it => it && (it.id === localId || it.id === String(localId) || (serverId && (it.id === serverId || it.id === String(serverId)))));
             if (t) {
-              if (this.dataStore.db.deleteTest) this.dataStore.db.deleteTest(localId);
-              t.id = serverId;
-              if (!t.client_id) t.client_id = localId;
+              const oldTestId = t.testId;
+              const serverTestId = parsed && (parsed.testId || (parsed.test && parsed.test.testId));
+
+              if (localId !== serverId) {
+                if (this.dataStore.db.deleteTest) this.dataStore.db.deleteTest(localId);
+                t.id = serverId;
+                if (!t.client_id) t.client_id = localId;
+              }
+
+              // Propagate server-adjusted testId if collision was resolved
+              if (serverTestId && oldTestId && oldTestId !== serverTestId) {
+                console.log(`[Sync] Automatically adjusted testId: local ${oldTestId} -> server ${serverTestId}`);
+                this.queue.replaceTempId(oldTestId, serverTestId);
+                t.testId = serverTestId;
+              }
+
               if (this.dataStore.db.upsertTest) this.dataStore.db.upsertTest(t);
             }
-          } else if (collection === 'philhealth_records') {
+          } else if (collection === 'philhealth_records' && localId !== serverId) {
             const list = this.dataStore.getCollection('philhealth_records') || [];
             const r = list.find(it => it && (it.id === localId || it.id === String(localId)));
             if (r) {
@@ -914,17 +1018,21 @@ class SyncEngine {
     try {
       // Prefer JSON body first (most reliable source for created id)
       if (replayResult && replayResult.body) {
-        const body = (typeof replayResult.body === 'string') ? replayResult.body.trim() : replayResult.body;
-        if (typeof body === 'string' && (body.startsWith('{') || body.startsWith('['))) {
-          try {
-            const parsed = JSON.parse(body);
-            if (parsed) {
-              if (Array.isArray(parsed) && parsed.length && (parsed[0].id || parsed[0]._id)) return parsed[0].id || parsed[0]._id;
-              if (parsed.id) return parsed.id;
-              if (parsed._id) return parsed._id;
-              if (parsed && parsed.success && (parsed.id || parsed._id)) return parsed.id || parsed._id;
-            }
-          } catch (e) { /* ignore JSON parse errors */ }
+        let parsed = null;
+        if (typeof replayResult.body === 'object' && replayResult.body !== null) {
+          parsed = replayResult.body;
+        } else if (typeof replayResult.body === 'string') {
+          const body = replayResult.body.trim();
+          if (body.startsWith('{') || body.startsWith('[')) {
+            try { parsed = JSON.parse(body); } catch (e) { /* ignore JSON parse errors */ }
+          }
+        }
+        if (parsed) {
+          if (Array.isArray(parsed) && parsed.length && (parsed[0].id || parsed[0]._id)) return parsed[0].id || parsed[0]._id;
+          if (parsed.id) return parsed.id;
+          if (parsed._id) return parsed._id;
+          if (parsed.success && (parsed.id || parsed._id)) return parsed.id || parsed._id;
+          if (Array.isArray(parsed.tests) && parsed.tests.length && (parsed.tests[0].id || parsed.tests[0]._id)) return parsed.tests[0].id || parsed.tests[0]._id;
         }
       }
 
