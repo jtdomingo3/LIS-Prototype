@@ -148,7 +148,7 @@ An enterprise-grade, full-stack Laboratory Information System (LIS) server built
   - Automatic non-destructive migration (`migrateLegacyFiles`) of existing `lis-data.db`, `.env`, `data.json`, and `data-users.json` from `ProgramData` and user profile directories.
   - Aligned data directory with existing `~/Documents/LIS/backup`, `~/Documents/LIS/reports`, and `~/Documents/LIS/logs`.
 - **Default Admin Account Auto-Seeding**:
-  - Automatic seeding of default administrator account (`admin@lab.com` / `admin123`) into SQLite on startup whenever the `users` table is empty.
+  - Automatic seeding of default administrator account (`admin@lab.com`) into SQLite on startup whenever the `users` table is empty.
   - Zero plaintext passwords in code or disk; uses cost-factor 12 Bcrypt hash (`$2a$12$...`).
 - **WebAssembly SQLite (`sql.js`) Persistence Hardening**:
   - Unreferenced 30-second periodic auto-flush safety net guaranteeing in-memory transactions reach disk.
@@ -156,7 +156,7 @@ An enterprise-grade, full-stack Laboratory Information System (LIS) server built
   - Process exit listeners for `SIGTERM`, `SIGINT`, `beforeExit`, and `exit`.
 - **Server Settings & Maintenance Recovery Suite (Electron Tray)**:
   - Overhauled all 4 recovery and maintenance buttons in the Electron Server Tray modal:
-    1. **Restore Default Users**: Restores `admin@lab.com` / `admin123` with role `Admin`.
+    1. **Restore Default Users**: Restores `admin@lab.com` with role `Admin`.
     2. **Reset Data Database**: Safely clears patient, test, and template records to an initial state while preserving user accounts and configuration.
     3. **Upload data.json**: Imports patient, test, and template backups directly into active SQLite database.
     4. **Upload data-users.json**: Imports user accounts and passwords directly into active SQLite database with universal support for raw arrays `[...]`, `{ users: [...] }`, and `{ data: [...] }`.

@@ -17,11 +17,8 @@ class SyncEngine {
     // Restore persistent Bearer token from disk on startup if available
     try {
       const fs = require('fs');
-      const path = require('path');
-      const os = require('os');
-      const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-      const tokenFile = path.join(baseDir, '.sync_token');
-      if (fs.existsSync(tokenFile)) {
+      const tokenFile = this._getTokenFilePath();
+      if (tokenFile && fs.existsSync(tokenFile)) {
         const saved = fs.readFileSync(tokenFile, 'utf8').trim();
         if (saved) {
           this._bearerToken = saved;
@@ -31,23 +28,37 @@ class SyncEngine {
     } catch (_) {}
   }
 
+  _getTokenFilePath() {
+    try {
+      const path = require('path');
+      const os = require('os');
+      const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
+      return path.join(baseDir, '.sync_token');
+    } catch (_) {
+      return null;
+    }
+  }
+
   setConflictStore(store) {
     this.conflictStore = store || null;
   }
 
-  /** Set a signed Bearer token directly and persist to disk. */
+  /** Set a signed Bearer token directly and persist to disk (or remove if null). */
   setBearerToken(token) {
     this._bearerToken = token || null;
-    if (token) {
-      try {
-        const fs = require('fs');
-        const path = require('path');
-        const os = require('os');
-        const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-        if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
-        fs.writeFileSync(path.join(baseDir, '.sync_token'), token, 'utf8');
-      } catch (_) {}
-    }
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const tokenFile = this._getTokenFilePath();
+      if (!tokenFile) return;
+      if (token) {
+        const dir = path.dirname(tokenFile);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(tokenFile, token, 'utf8');
+      } else if (fs.existsSync(tokenFile)) {
+        fs.unlinkSync(tokenFile);
+      }
+    } catch (_) {}
   }
 
   /** Store credentials so we can re-authenticate with the server when needed. */
@@ -111,15 +122,12 @@ class SyncEngine {
     }
 
     const fs = require('fs');
-    const path = require('path');
-    const os = require('os');
-    const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-    const tokenFile = path.join(baseDir, '.sync_token');
 
     // 2. Try loading cached Bearer token from disk if not forced
     if (!this._bearerToken && !force) {
       try {
-        if (fs.existsSync(tokenFile)) {
+        const tokenFile = this._getTokenFilePath();
+        if (tokenFile && fs.existsSync(tokenFile)) {
           const savedToken = fs.readFileSync(tokenFile, 'utf8').trim();
           if (savedToken) {
             this._bearerToken = savedToken;
@@ -270,10 +278,6 @@ class SyncEngine {
                   // Stale cached Bearer token from disk — clear it so fallback hash-headers take effect
                   console.log('[Sync] 401 with cached Bearer token — clearing stale token and retrying with hash headers');
                   this.setBearerToken(null);
-                  try {
-                    const tokenFile = path.join(baseDir, '.sync_token');
-                    if (fs.existsSync(tokenFile)) fs.unlinkSync(tokenFile);
-                  } catch (_) {}
                   try {
                     result = await this._fetchJson(net, url, progressSender);
                     if (result) {

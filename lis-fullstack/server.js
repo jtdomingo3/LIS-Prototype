@@ -138,7 +138,7 @@ async function processMaintenanceFlags() {
   const restoreAdminFlag = path.join(DATA_DIR, '.restore-admin');
   if (fs.existsSync(restoreAdminFlag)) {
     try {
-      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
       const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
       let existing = [];
       try { existing = db.getUsers(); if (!Array.isArray(existing)) existing = []; } catch (e) { existing = []; }
@@ -202,7 +202,7 @@ async function processMaintenanceFlags() {
       db.write(initialData);
 
       // Re-seed default admin user
-      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
       const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
       const { v4: uuidv4 } = require('uuid');
       const defaultAdmin = {
@@ -338,7 +338,7 @@ async function processMaintenanceFlags() {
         name: 'Admin User',
         email: defaultAdminEmail,
         // Pre-hashed default administrator credential (cost factor 12)
-        password: process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G',
+        password: process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi',
         role: 'Admin',
         status: 'Active',
         permissions: {},
@@ -1209,7 +1209,7 @@ app.post('/api/restore/users', async (req, res) => {
     const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
     let admin = existing.find(u => u.email === defaultAdminEmail || u.email === 'admin@lab.com');
     // Pre-hashed default administrator credential (cost factor 12)
-    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
 
     if (!admin) {
       admin = {

@@ -168,6 +168,16 @@ const suites = [
     name: 'Test Packages & Catalog Intensive Suite',
     file: 'intensive-test-packages.test.js',
     scope: 'Package Seeding, Custom Package CRUD, SQLite Persistence, Zero HTML-Redirect Guarantees, Dynamic CSRF'
+  },
+  {
+    name: 'Dengue NS1 Choices & Workstation Sync Suite',
+    file: 'dengue-and-sync-bootstrap.test.js',
+    scope: 'Dengue NS1 Ag Result Choices & Highlighting, Clean HMAC & Bearer Workstation Sync Authentication'
+  },
+  {
+    name: 'Standalone Workstation Pairing & Server Sync E2E Suite',
+    file: 'standalone-server-pairing-e2e.test.js',
+    scope: 'Workstation Pairing, Dynamic Bcrypt Auth, Full Database Export/Import, Offline Mutation Replay'
   }
 ];
 

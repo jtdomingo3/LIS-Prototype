@@ -58,7 +58,7 @@
       const count = status ? (status.conflictCount || 0) : 0;
       settingsConflictBadge.textContent = count;
       settingsConflictBadge.style.background = count > 0 ? '#ef4444' : '#10b981';
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Tab switching
@@ -128,6 +128,10 @@
       const st = await window.lisApp.getStatus();
       if (st && st.lastFullSync) {
         lastSyncEl.textContent = new Date(st.lastFullSync).toLocaleString();
+        if (pairStatusInfo && !pairStatusInfo.textContent) {
+          pairStatusInfo.style.color = '#34d399';
+          pairStatusInfo.textContent = '✓ Workstation is paired. Last synchronized: ' + new Date(st.lastFullSync).toLocaleString();
+        }
       }
 
       await loadDataStoreInfo();
@@ -175,10 +179,10 @@
         const time = op.createdAt ? new Date(op.createdAt).toLocaleTimeString() : '—';
         const method = op.method || 'POST';
         const methodBadge = method === 'POST' ? '<span style="color:#60a5fa;font-weight:700;">POST</span>' :
-                            method === 'PUT' ? '<span style="color:#34d399;font-weight:700;">PUT</span>' :
-                            '<span style="color:#f87171;font-weight:700;">DEL</span>';
+          method === 'PUT' ? '<span style="color:#34d399;font-weight:700;">PUT</span>' :
+            '<span style="color:#f87171;font-weight:700;">DEL</span>';
         let urlShort = op.url || '';
-        try { urlShort = new URL(op.url).pathname; } catch (e) {}
+        try { urlShort = new URL(op.url).pathname; } catch (e) { }
 
         html += `
           <tr>
@@ -222,7 +226,7 @@
       testConnBtn.disabled = true;
       testConnBtn.textContent = 'Testing…';
       try {
-        const res = await window.lisApp.retryConnection();
+        const res = await window.lisApp.retryConnection(url);
         testConnBtn.disabled = false;
         testConnBtn.textContent = 'Test';
         if (res && res.online) {
@@ -234,6 +238,70 @@
         testConnBtn.disabled = false;
         testConnBtn.textContent = 'Test';
         setFeedback('✕ Error testing connection.', true);
+      }
+    });
+  }
+
+  // Pair & Sync Database Now button
+  const syncNowConnBtn = document.getElementById('syncNowConnBtn');
+  const syncEmailEl = document.getElementById('syncEmail');
+  const syncPasswordEl = document.getElementById('syncPassword');
+  const pairStatusInfo = document.getElementById('pairStatusInfo');
+
+  if (syncNowConnBtn) {
+    syncNowConnBtn.addEventListener('click', async () => {
+      const url = serverEl.value ? String(serverEl.value).trim() : '';
+      if (!url) {
+        setFeedback('Please enter a valid Central Server URL first.', true);
+        return;
+      }
+      const email = syncEmailEl ? String(syncEmailEl.value).trim() : '';
+      const password = syncPasswordEl ? String(syncPasswordEl.value) : '';
+
+      syncNowConnBtn.disabled = true;
+      syncNowConnBtn.textContent = 'Pairing & Syncing…';
+      if (pairStatusInfo) pairStatusInfo.textContent = 'Authenticating with server and syncing database...';
+
+      try {
+        // 1. Save settings if url changed or new
+        const currentSettings = await window.lisApp.getSettings();
+        if (!currentSettings || currentSettings.serverUrl !== url) {
+          await window.lisApp.setSettings({ serverUrl: url });
+        }
+        // 2. Perform workstation pairing and full database synchronization
+        const res = (email && password)
+          ? await window.lisApp.pairWorkstation({ serverUrl: url, email, password })
+          : await window.lisApp.fullSync({ serverUrl: url });
+
+        syncNowConnBtn.disabled = false;
+        syncNowConnBtn.textContent = '🔄 Pair & Sync Now';
+        if (res && res.success) {
+          if (syncPasswordEl) syncPasswordEl.value = ''; // clear password from UI field
+          const msg = `✓ Workstation Paired & Synced Successfully! (${res.imported || 0} records imported)`;
+          setFeedback(msg);
+          if (pairStatusInfo) {
+            pairStatusInfo.style.color = '#34d399';
+            pairStatusInfo.textContent = msg;
+          }
+          await loadDataStoreInfo();
+          if (lastSyncEl) lastSyncEl.textContent = new Date().toLocaleTimeString();
+        } else {
+          const errMsg = res.reason || 'Server returned an error';
+          setFeedback('Sync failed: ' + errMsg, true);
+          if (pairStatusInfo) {
+            pairStatusInfo.style.color = '#f87171';
+            pairStatusInfo.textContent = 'Failed: ' + errMsg;
+          }
+        }
+      } catch (err) {
+        syncNowConnBtn.disabled = false;
+        syncNowConnBtn.textContent = '🔄 Pair & Sync Now';
+        const errMsg = err.message || String(err);
+        setFeedback('Sync failed: ' + errMsg, true);
+        if (pairStatusInfo) {
+          pairStatusInfo.style.color = '#f87171';
+          pairStatusInfo.textContent = 'Error: ' + errMsg;
+        }
       }
     });
   }
@@ -318,7 +386,7 @@
     manualLockBtn.addEventListener('click', async () => {
       if (window.lisApp && typeof window.lisApp.lockApp === 'function') {
         await window.lisApp.lockApp();
-        try { window.close(); } catch (_) {}
+        try { window.close(); } catch (_) { }
       }
     });
   }
@@ -367,7 +435,7 @@
         saveBtn.disabled = false;
         saveBtn.textContent = 'Save Settings';
         setFeedback(`✓ Settings saved! (Thermal Printer: ${pName || 'Default'})`);
-        setTimeout(() => { try { window.close(); } catch (e) {} }, 1000);
+        setTimeout(() => { try { window.close(); } catch (e) { } }, 1000);
       } catch (e) {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Save Settings';
@@ -597,8 +665,8 @@
   }
 
   // Close buttons
-  if (closeBtn) closeBtn.addEventListener('click', () => { try { window.close(); } catch (e) {} });
-  if (closeHeaderBtn) closeHeaderBtn.addEventListener('click', () => { try { window.close(); } catch (e) {} });
+  if (closeBtn) closeBtn.addEventListener('click', () => { try { window.close(); } catch (e) { } });
+  if (closeHeaderBtn) closeHeaderBtn.addEventListener('click', () => { try { window.close(); } catch (e) { } });
 
   load();
 })();

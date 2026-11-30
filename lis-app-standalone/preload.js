@@ -12,51 +12,52 @@ try {
 
 contextBridge.exposeInMainWorld('lisApp', {
   /* ── queries ─────────────────────────────────────────────────── */
-  getStatus:        ()      => ipcRenderer.invoke('get-status'),
-  getQueue:         ()      => ipcRenderer.invoke('get-queue'),
-  getDataStoreInfo: ()      => ipcRenderer.invoke('datastore-info'),
+  getStatus: () => ipcRenderer.invoke('get-status'),
+  getQueue: () => ipcRenderer.invoke('get-queue'),
+  getDataStoreInfo: () => ipcRenderer.invoke('datastore-info'),
 
   /* ── actions ─────────────────────────────────────────────────── */
-  queueOperation:   (op)    => ipcRenderer.invoke('queue-operation', op),
-  forceSync:        ()      => ipcRenderer.invoke('force-sync'),
-  retryConnection:  ()      => ipcRenderer.invoke('retry-connection'),
-  clearCache:       ()      => ipcRenderer.invoke('clear-cache'),
-  goOnline:         ()      => ipcRenderer.invoke('go-online'),
-  printPreview:     (url)   => ipcRenderer.invoke('print-preview', { url }),
+  queueOperation: (op) => ipcRenderer.invoke('queue-operation', op),
+  forceSync: () => ipcRenderer.invoke('force-sync'),
+  retryConnection: (targetUrl) => ipcRenderer.invoke('retry-connection', targetUrl),
+  clearCache: () => ipcRenderer.invoke('clear-cache'),
+  goOnline: () => ipcRenderer.invoke('go-online'),
+  printPreview: (url) => ipcRenderer.invoke('print-preview', { url }),
 
   /* ── settings & database management ─────────────────────────── */
-  getSettings:      ()      => ipcRenderer.invoke('get-settings'),
-  setSettings:      (s)     => ipcRenderer.invoke('set-settings', s),
-  openSettings:     ()      => ipcRenderer.invoke('open-settings'),
-  getPrinters:      ()      => ipcRenderer.invoke('get-printers'),
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  setSettings: (s) => ipcRenderer.invoke('set-settings', s),
+  openSettings: () => ipcRenderer.invoke('open-settings'),
+  getPrinters: () => ipcRenderer.invoke('get-printers'),
   testThermalPrint: (printer) => ipcRenderer.invoke('test-thermal-print', { printer }),
-  fullSync:         ()      => ipcRenderer.invoke('full-sync'),
-  discardLocalChanges: ()   => ipcRenderer.invoke('discard-local-changes'),
-  dropOfflineData:     ()   => ipcRenderer.invoke('drop-offline-data'),
-  performBackup:       ()   => ipcRenderer.invoke('perform-backup'),
-  deleteQueueItem:     (id) => ipcRenderer.invoke('delete-queue-item', id),
-  clearQueue:          ()   => ipcRenderer.invoke('clear-queue'),
+  pairWorkstation: (opts) => ipcRenderer.invoke('pair-workstation', opts),
+  fullSync: (opts) => ipcRenderer.invoke('full-sync', opts),
+  discardLocalChanges: () => ipcRenderer.invoke('discard-local-changes'),
+  dropOfflineData: () => ipcRenderer.invoke('drop-offline-data'),
+  performBackup: () => ipcRenderer.invoke('perform-backup'),
+  deleteQueueItem: (id) => ipcRenderer.invoke('delete-queue-item', id),
+  clearQueue: () => ipcRenderer.invoke('clear-queue'),
 
   /* ── sync conflicts & diagnostics ────────────────────────────── */
-  getConflicts:        ()                 => ipcRenderer.invoke('get-conflicts'),
-  resolveConflict:     (id, note)         => ipcRenderer.invoke('resolve-conflict', { id, note }),
-  retryConflict:       (id)               => ipcRenderer.invoke('retry-conflict', { id }),
-  clearConflicts:      (all = false)      => ipcRenderer.invoke('clear-conflicts', { all }),
-  clearAllConflicts:   ()                 => ipcRenderer.invoke('clear-all-conflicts'),
-  exportConflicts:     ()                 => ipcRenderer.invoke('export-conflicts'),
+  getConflicts: () => ipcRenderer.invoke('get-conflicts'),
+  resolveConflict: (id, note) => ipcRenderer.invoke('resolve-conflict', { id, note }),
+  retryConflict: (id) => ipcRenderer.invoke('retry-conflict', { id }),
+  clearConflicts: (all = false) => ipcRenderer.invoke('clear-conflicts', { all }),
+  clearAllConflicts: () => ipcRenderer.invoke('clear-all-conflicts'),
+  exportConflicts: () => ipcRenderer.invoke('export-conflicts'),
 
   /* ── security & app lock ─────────────────────────────────────── */
-  getSecuritySettings: ()                 => ipcRenderer.invoke('get-security-settings'),
-  changePin:           (curr, newP)       => ipcRenderer.invoke('change-pin', { currentPin: curr, newPin: newP }),
-  setLockTimeout:      (timeoutMinutes)   => ipcRenderer.invoke('set-lock-timeout', { timeoutMinutes }),
-  lockApp:             ()                 => ipcRenderer.invoke('lock-app'),
-  unlockApp:           (pin)              => ipcRenderer.invoke('unlock-app', { pin }),
-  reportActivity:      ()                 => ipcRenderer.invoke('report-activity'),
+  getSecuritySettings: () => ipcRenderer.invoke('get-security-settings'),
+  changePin: (curr, newP) => ipcRenderer.invoke('change-pin', { currentPin: curr, newPin: newP }),
+  setLockTimeout: (timeoutMinutes) => ipcRenderer.invoke('set-lock-timeout', { timeoutMinutes }),
+  lockApp: () => ipcRenderer.invoke('lock-app'),
+  unlockApp: (pin) => ipcRenderer.invoke('unlock-app', { pin }),
+  reportActivity: () => ipcRenderer.invoke('report-activity'),
 
   /* ── application logs & diagnostics ─────────────────────────── */
-  getRecentLogs:       ()                 => ipcRenderer.invoke('get-recent-logs'),
-  exportLogs:          ()                 => ipcRenderer.invoke('export-logs'),
-  clearLogs:           ()                 => ipcRenderer.invoke('clear-logs'),
+  getRecentLogs: () => ipcRenderer.invoke('get-recent-logs'),
+  exportLogs: () => ipcRenderer.invoke('export-logs'),
+  clearLogs: () => ipcRenderer.invoke('clear-logs'),
 
   /* ── event listeners ─────────────────────────────────────────── */
   onNetworkStatus: (callback) => {
@@ -82,9 +83,9 @@ contextBridge.exposeInMainWorld('lisApp', {
   },
 
   /* ── window management & fullscreen ─────────────────────────── */
-  toggleFullscreen:    ()                 => ipcRenderer.invoke('toggle-fullscreen'),
-  isFullscreen:        ()                 => ipcRenderer.invoke('is-fullscreen'),
-  onFullscreenChange:  (callback)         => {
+  toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
+  isFullscreen: () => ipcRenderer.invoke('is-fullscreen'),
+  onFullscreenChange: (callback) => {
     ipcRenderer.on('fullscreen-change', (_event, isFs) => callback(isFs));
   }
 });
@@ -100,7 +101,7 @@ function reportUserActivity() {
   const now = Date.now();
   if (now - lastReportedActivity > 15000) {
     lastReportedActivity = now;
-    ipcRenderer.invoke('report-activity').catch(() => {});
+    ipcRenderer.invoke('report-activity').catch(() => { });
   }
 }
 
@@ -425,6 +426,6 @@ if (typeof document !== 'undefined') {
       if (sec && sec.isLocked) {
         showLockScreen();
       }
-    } catch (_) {}
+    } catch (_) { }
   });
 }

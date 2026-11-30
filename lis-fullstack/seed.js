@@ -19,7 +19,7 @@ async function seedAdminOnly() {
     const defaultEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
     let admin = existing.find(u => u.email === defaultEmail || u.role === 'Admin');
     // Pre-hashed default administrator credential (cost factor 12)
-    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
     if (!admin) {
       admin = {
         id: uuidv4(),
