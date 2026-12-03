@@ -15,6 +15,7 @@ const session = require('express-session');
 const flash = require('connect-flash');
 const path = require('path');
 const { createOfflineDb } = require('./offlineDb');
+const { getSecret } = require('./secretStore');
 
 function createLocalServer(pageCache, operationQueue, config, dataStore) {
   const app = express();
@@ -58,10 +59,14 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
 
   /* ── Session + flash ──────────────────────────────────────────── */
   app.use(session({
-    secret: 'lis-offline-standalone-secret',
+    secret: (typeof getSecret === 'function' ? getSecret('SESSION_SECRET') : null) || 'lis-offline-standalone-secret',
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 24 * 60 * 60 * 1000 }, // 24h
+    cookie: {
+      maxAge: 24 * 60 * 60 * 1000, // 24h
+      httpOnly: true,
+      sameSite: 'lax'
+    },
   }));
   app.use(flash());
 
@@ -91,6 +96,9 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('X-Download-Options', 'noopen');
     res.setHeader('X-XSS-Protection', '1; mode=block');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    const connectAllowed = (config && config.SERVER_URL) ? ' ' + config.SERVER_URL.replace(/\/$/, '') : '';
+    res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' data: blob:; connect-src 'self'" + connectAllowed);
 
     try {
       const origin = req.get('Origin') || '';
@@ -107,6 +115,38 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
       }
       if (req.method === 'OPTIONS') return res.sendStatus(204);
     } catch (e) { /* ignore */ }
+    next();
+  });
+
+  /* ── Rate limiting for local authentication attempts ─────────────── */
+  const localLoginAttempts = new Map();
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && (req.path === '/' || req.path === '/login')) {
+      const ip = req.ip || (req.connection && req.connection.remoteAddress) || '127.0.0.1';
+      const now = Date.now();
+      const windowMs = 15 * 60 * 1000;
+      const maxAttempts = 30;
+
+      let record = localLoginAttempts.get(ip);
+      if (!record || now > record.resetTime) {
+        record = { count: 1, resetTime: now + windowMs };
+        localLoginAttempts.set(ip, record);
+      } else {
+        record.count++;
+      }
+
+      if (localLoginAttempts.size > 500) {
+        for (const [k, v] of localLoginAttempts.entries()) {
+          if (now > v.resetTime) localLoginAttempts.delete(k);
+        }
+      }
+
+      if (record.count > maxAttempts) {
+        const waitMin = Math.ceil((record.resetTime - now) / 60000);
+        if (req.flash) req.flash('error_msg', `Too many login attempts. Please wait ${waitMin} minute(s) before trying again.`);
+        return res.redirect('/');
+      }
+    }
     next();
   });
 
@@ -182,14 +222,15 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
         return next();
       }
       if (_autoLoginEmail && req.session && !req.session.user) {
-        const users = global.db && global.db.getUsers ? global.db.getUsers() : [];
-        const user = users.find(u => u.email && u.email.toLowerCase() === _autoLoginEmail.toLowerCase());
+        const users = (global.db && global.db.getUsers)
+          ? global.db.getUsers()
+          : (dataStore && typeof dataStore.getCollection === 'function' ? dataStore.getCollection('users') : []);
+        const user = users.find(u => u && u.email && u.email.toLowerCase() === _autoLoginEmail.toLowerCase());
         if (user) {
           req.session.user = {
             id: user.id || user.email,
             name: user.name || user.email,
             email: user.email,
-            password: user.password || null,
             role: user.role || 'User',
             permissions: user.permissions || {},
             signature: user.signature || null,
@@ -331,6 +372,13 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
     res.locals.error = req.flash('error');
     const sessionUser = req.session && req.session.user ? req.session.user : null;
     res.locals.user = sessionUser;
+    let currentSettings = {};
+    try {
+      if (global.db && typeof global.db.getSettings === 'function') currentSettings = global.db.getSettings() || {};
+      else if (global.db && typeof global.db.read === 'function') currentSettings = (global.db.read() || {}).settings || {};
+    } catch (_) {}
+    res.locals.autoLogoutEnabled = Boolean(currentSettings && currentSettings.autoLogoutEnabled);
+    res.locals.idleTimeoutMinutes = parseInt(currentSettings && currentSettings.idleTimeoutMinutes, 10) || 15;
     // layout.ejs checks `sessionUser` for the sidebar navigation
     res.locals.sessionUser = sessionUser;
     // Offline indicator for views
@@ -468,6 +516,28 @@ function createLocalServer(pageCache, operationQueue, config, dataStore) {
       } catch (e) { return res.status(500).send('datastore-error'); }
     });
   }
+
+  /* ── System version & build provenance endpoint ────────────── */
+  app.get('/api/system/version', (req, res) => {
+    const metadataPath = path.join(__dirname, '..', 'build-metadata.json');
+    let meta = {};
+    if (fs.existsSync(metadataPath)) {
+      try { meta = JSON.parse(fs.readFileSync(metadataPath, 'utf8')); } catch (_) {}
+    }
+    const pkgPath = path.join(__dirname, '..', 'package.json');
+    const pkgVersion = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version : '3.1.0';
+
+    res.json({
+      ok: true,
+      name: 'Gezyne LIS Standalone',
+      version: meta.version || pkgVersion,
+      gitCommit: meta.gitCommit || 'dev',
+      gitBranch: meta.gitBranch || 'dev',
+      buildTimestamp: meta.buildTimestamp || null,
+      builderUser: meta.builderUser || 'Gezyne-Jamir Software Tech',
+      publisher: 'Gezyne-Jamir Software Tech'
+    });
+  });
 
   /* ══════════════════════════════════════════════════════════════
    *  Authorization & Route Permission Guard

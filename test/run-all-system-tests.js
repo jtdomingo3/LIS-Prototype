@@ -115,14 +115,74 @@ const suites = [
     scope: 'DOH LTO Credentials, PhilHealth Accreditations, Dark Mode & Feature Flags'
   },
   {
-    name: 'Markdown Formatting, Manual & v3.0.0 Parity',
-    file: 'markdown-and-version-3.0.0.test.js',
-    scope: 'Markdown Line Breaks, Headings, Table of Contents, Version 3.0.0 Parity'
+    name: 'Markdown Formatting, Manual & v3.1.0 Parity',
+    file: 'markdown-and-version-3.1.0.test.js',
+    scope: 'Markdown Line Breaks, Headings, Table of Contents, Version 3.1.0 Parity'
   },
   {
-    name: 'GezyneBot AI Knowledge Coverage (v3.0.0)',
+    name: 'GezyneBot AI Knowledge Coverage (v3.1.0)',
     file: 'test_gezynebot_knowledge.js',
     scope: '16 Manual Chapters, Westgard Rules, Ultrasound, HR/Payroll across Server, Client & Tray'
+  },
+  {
+    name: 'Security & Amazon Inspector Compliance Suite',
+    file: 'security-compliance.test.js',
+    scope: 'TLS Enforcement (CWE-295), Dynamic CSPRNG Keys (CWE-798), DOM XSS (CWE-79), CVE Overrides'
+  },
+  {
+    name: 'Clinical Features End-to-End Suite',
+    file: 'clinical-features-e2e.test.js',
+    scope: 'MRN Generation, 10-Station Queue, Wintrobe Indices, Westgard QC, ISO 15189 Inventory, Dual Signatures'
+  },
+  {
+    name: 'Batch Print Filter & CSRF Resilience Suite',
+    file: 'batch-print-csrf-resilience.test.js',
+    scope: 'Large Array Print Filtering (130+ UUIDs), Dynamic CSRF Forms, Global Interceptors, Mutating Route CSRF'
+  },
+  {
+    name: 'Client-Side Idle Warning & Session Touch Suite',
+    file: 'client-side-idle-warning.test.js',
+    scope: 'Inactivity Detection, Warning Modal, Live Countdown, Session Touch Keep-Alive, PHI Protection'
+  },
+  {
+    name: 'KaTeX Formula & Mathematical Rendering Suite',
+    file: 'katex-render.test.js',
+    scope: 'Display LaTeX Math, Inline Math Formats, Single Dollar Currency Isolation'
+  },
+  {
+    name: 'PhilHealth, Costing & HR Intensive Suite',
+    file: 'intensive-philhealth-costing-hr.test.js',
+    scope: 'PhilHealth/HMO Tranches & Print, Unit Economics P&L, CSC Form 48 DTR 2-Up Page-Fit'
+  },
+  {
+    name: 'Diagnostic Inventory, Reagents & Equipment Suite',
+    file: 'intensive-inventory-equipment.test.js',
+    scope: 'ISO 15189 Open-Vial Stability, DOH AO 2021-0037 Equipment Registry & Westgard QC'
+  },
+  {
+    name: 'Settings & GezyneBot Intensive Suite',
+    file: 'intensive-settings-gezynebot.test.js',
+    scope: 'Facility Settings, SSE, Printer, 60-Day Backup Retention, OpenRouter Encryption, 16-Chapter GezyneBot'
+  },
+  {
+    name: 'Test Packages & Catalog Intensive Suite',
+    file: 'intensive-test-packages.test.js',
+    scope: 'Package Seeding, Custom Package CRUD, SQLite Persistence, Zero HTML-Redirect Guarantees, Dynamic CSRF'
+  },
+  {
+    name: 'Dengue NS1 Choices & Workstation Sync Suite',
+    file: 'dengue-and-sync-bootstrap.test.js',
+    scope: 'Dengue NS1 Ag Result Choices & Highlighting, Clean HMAC & Bearer Workstation Sync Authentication'
+  },
+  {
+    name: 'Standalone Workstation Pairing & Server Sync E2E Suite',
+    file: 'standalone-server-pairing-e2e.test.js',
+    scope: 'Workstation Pairing, Dynamic Bcrypt Auth, Full Database Export/Import, Offline Mutation Replay'
+  },
+  {
+    name: 'Offsite Package Sync & Conflict Resolution Suite',
+    file: 'offsite-package-sync-conflicts.test.js',
+    scope: 'Offsite Employment Packages, Non-destructive Unique ID Adjustments, Multi-test Batch Mapping & Replay'
   }
 ];
 

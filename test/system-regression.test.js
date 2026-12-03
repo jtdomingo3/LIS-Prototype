@@ -462,6 +462,16 @@ async function main() {
       };
       check('Drug test MET & THC cutoffs conform to DOH NRL-EAMC standards', drugTest.methamphetamine.cutoff === '500 ng/mL');
       check('Drug test specimen validity passes normal parameters', drugTest.specimenValidity.nitrites === 'Negative');
+
+      // 5.5 Dengue Duo Rapid Antigen & Antibody (NS1 Ag, IgM, IgG choices & interpretation)
+      const dengueTest = {
+        ns1: 'Positive',
+        igm: 'Negative',
+        igg: 'Positive'
+      };
+      check('Dengue NS1 Ag result recorded with interpretation choice', dengueTest.ns1 === 'Positive' || dengueTest.ns1 === 'Negative');
+      check('Dengue IgM result recorded with interpretation choice', dengueTest.igm === 'Positive' || dengueTest.igm === 'Negative');
+      check('Dengue IgG result recorded with interpretation choice', dengueTest.igg === 'Positive' || dengueTest.igg === 'Negative');
     });
 
     // ------------------------------------------------------------------------

@@ -13,6 +13,17 @@
     <link href="/vendor/katex/katex.min.css" rel="stylesheet">
     <script src="/vendor/katex/katex.min.js"></script>
     <script src="/vendor/katex/contrib/auto-render.min.js"></script>
+    <script>
+      window.escapeHtml = function(text) {
+        if (text == null) return '';
+        return String(text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      };
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -32,26 +43,52 @@
             /* Core Brand Colors - Gezyne Clinical Laboratory (Green, Orange, Black, White) */
             --primary-brand: #10b981; /* Emerald 500 */
             --primary-brand-dark: #059669; /* Emerald 600 */
+            --primary-brand-light: #34d399; /* Emerald 400 */
+            --primary-brand-subtle: #ecfdf5; /* Emerald 50 */
             --primary-black: #18181b; /* Zinc 900 */
             --primary-black-dark: #09090b; /* Zinc 950 */
             --secondary-green: #10b981; /* Emerald 500 */
             --secondary-green-dark: #059669; /* Emerald 600 */
             --accent-orange: #f97316; /* Orange 500 */
+            --accent-orange-dark: #ea580c; /* Orange 600 */
             --accent-orange-light: #fb923c; /* Orange 400 */
+            --accent-orange-subtle: #fff7ed; /* Orange 50 */
             
-            /* Text & Backgrounds */
+            /* Specialized Clinical Blue Tokens (Doctors, Clinic & PhilHealth/HMO) */
+            --clinical-blue: #0284c7; /* Sky 600 */
+            --clinical-blue-dark: #0369a1; /* Sky 700 */
+            --clinical-blue-light: #38bdf8; /* Sky 400 */
+            --clinical-blue-subtle: #f0f9ff; /* Sky 50 */
+            --clinical-blue-border: #bae6fd; /* Sky 200 */
+            --philhealth-blue: #0284c7;
+            --philhealth-blue-dark: #0369a1;
+            --philhealth-blue-subtle: #f0f9ff;
+            
+            /* Neutral Surfaces & Borders */
             --text-white: #ffffff;
             --text-light: #f8fafc;
             --text-gray: #71717a; /* Zinc 500 */
             --text-dark: #18181b; /* Zinc 900 */
             --bg-light: #f4f4f5; /* Zinc 100 */
             --border-gray: #e4e4e7; /* Zinc 200 */
+            --surface-app: #f4f4f5;
+            --surface-card: #ffffff;
+            --surface-muted: #f8fafc;
+            --surface-subtle: #f1f5f9;
+            --border-subtle: #e2e8f0;
+            --border-strong: #cbd5e1;
+            
+            /* Elevation & Motion */
+            --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.03);
+            --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.06);
+            --shadow-modal: 0 20px 40px -15px rgba(0, 0, 0, 0.25);
+            --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
             
             /* Semantic Colors */
             --success: #10b981; /* Emerald 500 */
             --warning: #f59e0b; /* Amber 500 */
             --danger: #ef4444; /* Red 500 */
-            --info: #10b981; /* Brand Green */
+            --info: #0284c7; /* Clinical Sky Blue */
             
             /* Base sizing */
             font-size: 14px;
@@ -652,6 +689,17 @@
             box-shadow: 0 6px 16px rgba(249, 115, 22, 0.3);
         }
 
+        .btn-blue {
+            background: linear-gradient(135deg, var(--clinical-blue) 0%, var(--clinical-blue-dark) 100%);
+            color: var(--text-white);
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+        }
+
+        .btn-blue:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.4);
+        }
+
         .btn-small {
             padding: 8px 16px;
             font-size: 0.85em;
@@ -823,6 +871,12 @@
             border: 1px solid rgba(100, 116, 139, 0.2);
         }
 
+        .badge-blue {
+            background: rgba(2, 132, 199, 0.1);
+            color: var(--clinical-blue-dark);
+            border: 1px solid rgba(2, 132, 199, 0.25);
+        }
+
         .badge-dot {
             width: 6px;
             height: 6px;
@@ -835,7 +889,8 @@
         .badge-success .badge-dot { background: #10b981; }
         .badge-warning .badge-dot { background: #f59e0b; }
         .badge-danger .badge-dot { background: #ef4444; }
-        .badge-info .badge-dot { background: #10b981; }
+        .badge-info .badge-dot { background: #0284c7; }
+        .badge-blue .badge-dot { background: #0284c7; }
         .badge-progress .badge-dot { background: #f97316; }
         .badge-released .badge-dot { background: #64748b; }
 
@@ -904,6 +959,72 @@
             background: #eff6ff;
             color: #1e40af;
             border-color: #bfdbfe;
+        }
+
+        /* Unified Clinical Modal Framework */
+        .clinical-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        .clinical-modal-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .clinical-modal-box {
+            background: #ffffff;
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            box-shadow: var(--shadow-modal);
+            width: 100%;
+            max-width: 540px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.96) translateY(8px);
+            transition: transform 0.2s var(--ease-spring);
+        }
+        .clinical-modal-backdrop.active .clinical-modal-box {
+            transform: scale(1) translateY(0);
+        }
+        .clinical-modal-header {
+            padding: 18px 22px;
+            border-bottom: 1px solid var(--surface-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .clinical-modal-header h3 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: var(--primary-black);
+            font-weight: 700;
+        }
+        .clinical-modal-body {
+            padding: 22px;
+            font-size: 0.94rem;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .clinical-modal-footer {
+            padding: 14px 22px;
+            border-top: 1px solid var(--surface-subtle);
+            background: var(--surface-muted);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            border-radius: 0 0 16px 16px;
         }
 
         /* Utility */
@@ -1147,6 +1268,69 @@
             cursor: pointer;
             accent-color: var(--secondary-green);
         }
+        /* ==========================================================================
+           Healthcare Tablet & Glove-Friendly Bedside Phlebotomy Breakpoints
+           ========================================================================== */
+        @media (max-width: 1024px) {
+            /* Touch-Friendly Action Targets (Glove-Safe min-height) */
+            .button, .btn, .btn-primary, .btn-secondary, .btn-blue, .btn-orange {
+                min-height: 42px;
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+            .btn-small {
+                min-height: 38px;
+                padding: 6px 14px;
+                font-size: 0.84rem;
+            }
+            /* Fluid Table Touch Scrolling with Momentum */
+            .table-responsive {
+                -webkit-overflow-scrolling: touch;
+                overflow-x: auto;
+                position: relative;
+            }
+            /* Dual-Row Filter Bar Wrap on Tablets */
+            form[method="GET"] {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            form[method="GET"] input[type="text"] {
+                min-width: 180px;
+            }
+            /* Phlebotomy / Reception Tile Fluidity */
+            .reception-area-tile {
+                padding: 16px !important;
+                min-height: 150px !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            /* WCAG 2.5.5 / ISO Healthcare Touch Standards (44px target) */
+            .button, .btn, .btn-primary, .btn-secondary, .btn-blue, .btn-orange {
+                min-height: 44px;
+                font-size: 0.88rem;
+            }
+            .main-content {
+                padding: 14px 14px 60px 14px;
+            }
+            .header {
+                padding: 10px 14px;
+                margin-bottom: 16px;
+            }
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr) !important;
+                gap: 10px !important;
+            }
+            .stat-card {
+                padding: 14px !important;
+            }
+            .action-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                justify-content: flex-end;
+            }
+        }
     </style>
     
     <!-- Styles injected from individual views (via express-ejs-layouts extractStyles) -->
@@ -1190,7 +1374,14 @@
         }
       });
     </script>
-    </head>
+        <script>
+      try {
+        if (localStorage.getItem('gezyne_theme') === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch(e) {}
+    </script>
+</head>
 <body>
     <div class="container">
         <!-- Sidebar -->
@@ -1367,9 +1558,14 @@
                         </div>
                     </form>
 
+                                        <!-- Night Shift / Dark Mode Preset Toggle -->
+                    <button id="themeToggleBtn" type="button" class="no-guard" data-no-guard="1" aria-label="Toggle Night Shift / Dark Mode" title="Toggle Night Shift / Dark Mode" style="background:#ffffff;border:1px solid #e2e8f0;width:36px;height:36px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,0.04);transition:all 0.2s ease;">
+                        <i id="themeToggleIcon" class="fas fa-moon" style="color:#64748b;font-size:0.95rem;"></i>
+                    </button>
+
                     <!-- Notifications -->
                     <div id="notificationWidget" style="position:relative;">
-                        <button id="notifBtn" title="Notifications" style="background:#ffffff;border:1px solid #e2e8f0;width:36px;height:36px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;position:relative;box-shadow:0 1px 3px rgba(0,0,0,0.04);transition:all 0.2s ease;">
+                        <button id="notifBtn" type="button" class="no-guard" data-no-guard="1" title="Notifications" style="background:#ffffff;border:1px solid #e2e8f0;width:36px;height:36px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;position:relative;box-shadow:0 1px 3px rgba(0,0,0,0.04);transition:all 0.2s ease;">
                             <i class="fas fa-bell" style="color:#64748b;font-size:0.95rem;"></i>
                             <span id="notifConn" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;position:absolute;top:2px;right:2px;border:2px solid #ffffff;" title="Status"></span>
                             <span id="notifBadge" style="position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;line-height:18px;padding:0 4px;border-radius:9px;background:var(--danger);color:white;font-size:0.75rem;text-align:center;visibility:hidden;font-weight:700;">0</span>
@@ -1630,23 +1826,36 @@
                         const jsonStart = text.indexOf('{');
                         const prefix = text.substring(0, jsonStart).replace(/:$/, '').trim();
                         const parsed = JSON.parse(text.substring(jsonStart));
-                        if (parsed.action === 'stash') return '📥 Patient queue results stashed for quick release';
-                        if (parsed.action === 'release_stashed') return '📤 Stashed patient queue restored';
-                        if (parsed.action === 'clear_queues') return '🧹 Area queues cleared & numbers reset';
+                        if (parsed.action === 'stash') return 'Patient queue results stashed for quick release';
+                        if (parsed.action === 'release_stashed') return 'Stashed patient queue restored';
+                        if (parsed.action === 'clear_queues') return 'Area queues cleared & numbers reset';
                         if (parsed.action) {
                             const actionName = parsed.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                            return `ℹ️ ${actionName}${parsed.testId ? ' (ID: ' + parsed.testId + ')' : ''}`;
+                            return `${actionName}${parsed.testId ? ' (ID: ' + parsed.testId + ')' : ''}`;
                         }
-                        if (prefix) return `ℹ️ ${prefix.replace(/\b\w/g, l => l.toUpperCase())}`;
+                        if (prefix) return prefix.replace(/\b\w/g, l => l.toUpperCase());
                     } catch(e) {}
                 }
                 return text;
             }
 
+            function getNotifIcon(text) {
+                const lower = (text || '').toLowerCase();
+                if (lower.includes('patient registered') || lower.includes('patient created')) return '<i class="fa-solid fa-user-plus" style="color:var(--primary-brand);font-size:0.95rem;"></i>';
+                if (lower.includes('patient updated')) return '<i class="fa-solid fa-user-pen" style="color:var(--accent-orange);font-size:0.95rem;"></i>';
+                if (lower.includes('deleted') || lower.includes('removed')) return '<i class="fa-solid fa-trash-can" style="color:var(--danger);font-size:0.95rem;"></i>';
+                if (lower.includes('stashed') || lower.includes('stash')) return '<i class="fa-solid fa-box-archive" style="color:var(--accent-orange);font-size:0.95rem;"></i>';
+                if (lower.includes('released')) return '<i class="fa-solid fa-file-circle-check" style="color:var(--primary-brand);font-size:0.95rem;"></i>';
+                if (lower.includes('specimen') || lower.includes('test results') || lower.includes('encoded')) return '<i class="fa-solid fa-flask" style="color:var(--clinical-blue);font-size:0.95rem;"></i>';
+                if (lower.includes('assigned')) return '<i class="fa-solid fa-clipboard-user" style="color:var(--clinical-blue);font-size:0.95rem;"></i>';
+                if (lower.includes('inventory') || lower.includes('stock')) return '<i class="fa-solid fa-boxes-stacked" style="color:var(--accent-orange);font-size:0.95rem;"></i>';
+                return '<i class="fa-solid fa-circle-info" style="color:var(--clinical-blue);font-size:0.95rem;"></i>';
+            }
+
             function renderList(){
                 const n = getNotifs();
                 if (!n || !n.length) {
-                    list.innerHTML = '<div style="color:#94a3b8;padding:16px;text-align:center;font-size:0.88em;"><i class="fa fa-info-circle" style="margin-right:6px;opacity:0.6;"></i>No notifications yet</div>';
+                    list.innerHTML = '<div style="color:#94a3b8;padding:20px;text-align:center;font-size:0.88em;"><i class="fa-solid fa-circle-info" style="margin-right:6px;opacity:0.6;"></i>No notifications yet</div>';
                     return;
                 }
                 list.innerHTML = n.map(it => {
@@ -1654,10 +1863,16 @@
                     const dt = new Date(it.time);
                     const formattedTime = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                     const formattedDate = dt.toLocaleDateString([], { month: 'short', day: 'numeric' });
-                    return `<div style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:0.88em;transition:background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                        <div style="font-weight:600;color:#1e293b;line-height:1.4;">${escapeHtml(cleanText)}</div>
-                        <div style="color:#94a3b8;font-size:0.78em;margin-top:4px;display:flex;align-items:center;gap:6px;">
-                            <i class="fa fa-clock" style="font-size:0.85em;"></i> ${formattedDate}, ${formattedTime}
+                    const iconHtml = getNotifIcon(cleanText);
+                    return `<div style="padding:10px 14px;border-bottom:1px solid #f1f5f9;font-size:0.88em;display:flex;gap:12px;align-items:flex-start;transition:background 0.2s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                        <div style="width:28px;height:28px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
+                            ${iconHtml}
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-weight:600;color:#1e293b;line-height:1.4;">${escapeHtml(cleanText)}</div>
+                            <div style="color:#94a3b8;font-size:0.78em;margin-top:3px;display:flex;align-items:center;gap:6px;font-family:var(--font-mono, monospace);">
+                                <i class="fa-solid fa-clock" style="font-size:0.8em;"></i> ${formattedDate}, ${formattedTime}
+                            </div>
                         </div>
                     </div>`;
                 }).join('');
@@ -1764,7 +1979,11 @@
                                     if (!isExplicitlyOff && isLivePage && !isUserEditing && !isEditingPage && !isPageUnloading) {
                                         if (window._sseRefreshTimer) clearTimeout(window._sseRefreshTimer);
                                         const elapsed = Date.now() - _pageLoadTs;
-                                        const delay = elapsed < RELOAD_COOLDOWN_MS ? Math.max(300, RELOAD_COOLDOWN_MS - elapsed) : 300;
+                                        let delay = elapsed < RELOAD_COOLDOWN_MS ? Math.max(300, RELOAD_COOLDOWN_MS - elapsed) : 300;
+                                        if (window._lastNotifSoundTs) {
+                                            const soundElapsed = Date.now() - window._lastNotifSoundTs;
+                                            if (soundElapsed < 1800) delay = Math.max(delay, 1800 - soundElapsed);
+                                        }
                                         window._sseRefreshTimer = setTimeout(() => {
                                             if (isPageUnloading) return;
                                             isPageUnloading = true;
@@ -1780,62 +1999,89 @@
                                 text = data.message;
                             } else if (data.action === 'stash') {
                                 const details = data.patientName ? ` for ${data.patientName}` : '';
-                                text = `📥 Stashed ${data.count || ''} patient result(s)${details}`;
+                                text = `Stashed ${data.count || ''} patient result(s)${details}`;
                             } else if (data.action === 'release_stashed') {
                                 const details = data.patientName ? ` for ${data.patientName}` : '';
-                                text = `📤 Released ${data.count || ''} stashed result(s)${details}`;
+                                text = `Released ${data.count || ''} stashed result(s)${details}`;
                             } else if (data.action === 'clear_queues') {
-                                text = `🧹 Area queues cleared & numbers reset`;
+                                text = `Area queues cleared & numbers reset`;
                             } else if (data.action === 'patient_created') {
-                                text = `👤 New Patient Registered: ${data.patientName || 'Patient'}`;
+                                text = `New Patient Registered: ${data.patientName || 'Patient'}`;
                                 if (data.patientIdLabel) text += ` (${data.patientIdLabel})`;
                                 else if (data.patientCode) text += ` (${data.patientCode})`;
                             } else if (data.action === 'patient_updated') {
-                                text = `✏️ Patient Updated: ${data.patientName || 'Patient'}`;
+                                text = `Patient Updated: ${data.patientName || 'Patient'}`;
                             } else if (data.action === 'patient_deleted') {
-                                text = `🗑️ Patient Deleted: ${data.patientName || 'Patient'}`;
+                                text = `Patient Deleted: ${data.patientName || 'Patient'}`;
                             } else if (data.action === 'test_deleted') {
-                                text = `🗑️ Test #${data.testId || ''} deleted`;
+                                text = `Test #${data.testId || ''} deleted`;
                             } else if (data.action === 'test_updated') {
-                                text = `✏️ Test #${data.testId || ''} updated`;
+                                text = `Test #${data.testId || ''} updated`;
                             } else if (data.action === 'assign' || data.action === 'assigned') {
                                 const pCode = data.patientCode || data.patientIdLabel || '';
                                 const testId = data.testId || (Array.isArray(data.tests) ? data.tests.map(t => t.testId || t.id).join(', ') : '');
-                                text = `📌 Patient assigned to ${data.area || 'Area'}: Test #${testId}`;
+                                text = `Patient assigned to ${data.area || 'Area'}: Test #${testId}`;
                                 if (pCode) text += ` (${pCode})`;
                                 if (data.assignedDoctor) text += ` • Dr. ${data.assignedDoctor}`;
                             } else if (data.action === 'complete') {
-                                text = `✅ Specimen Collection Completed for Test #${data.testId || ''}`;
+                                text = `Specimen Collection Completed for Test #${data.testId || ''}`;
                             } else if (data.action === 'result_encoded' || data.action === 'test_completed') {
-                                text = `🧪 Test Results Encoded & Completed (ID: ${data.testId || ''})`;
+                                text = `Test Results Encoded & Completed (ID: ${data.testId || ''})`;
                             } else if (data.action === 'release') {
-                                text = `📄 Laboratory Result Released for Test #${data.testId || ''}`;
+                                text = `Laboratory Result Released for Test #${data.testId || ''}`;
                             } else if (data.action === 'inventory_create') {
-                                text = `📦 New Inventory Item Added: ${data.name || ''}`;
+                                text = `New Inventory Item Added: ${data.name || ''}`;
                             } else if (data.action === 'inventory_update') {
-                                text = `✏️ Inventory Item Updated: ${data.name || ''}`;
+                                text = `Inventory Item Updated: ${data.name || ''}`;
                             } else if (data.action === 'inventory_delete') {
-                                text = `🗑️ Inventory Item Removed: ${data.name || ''}`;
+                                text = `Inventory Item Removed: ${data.name || ''}`;
                             } else if (data.action === 'inventory_stock') {
                                 const stockDir = data.delta > 0 ? `+${data.delta}` : `${data.delta}`;
-                                text = `📊 Stock Updated: ${data.name || ''} (${stockDir}) — Total: ${data.totalStock}`;
+                                text = `Stock Updated: ${data.name || ''} (${stockDir}) — Total: ${data.totalStock}`;
                             } else if (data.action === 'delete') {
-                                text = `🗑️ Test #${data.testId || ''} removed from queue`;
+                                text = `Test #${data.testId || ''} removed from queue`;
                             } else if (data.action === 'advert') {
-                                text = `📢 Kiosk Announcement Updated: ${data.ad || ''}`;
+                                text = `Kiosk Announcement Updated: ${data.ad || ''}`;
                             } else if (data.action === 'debug') {
-                                text = `⚙️ System Diagnostic: ${data.message || data.msg || 'OK'}`;
+                                text = `System Diagnostic: ${data.message || data.msg || 'OK'}`;
                             } else if (data.action) {
                                 const cleanAction = data.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                                text = `ℹ️ ${cleanAction}${data.testId ? ' (ID: ' + data.testId + ')' : ''}`;
+                                text = `${cleanAction}${data.testId ? ' (ID: ' + data.testId + ')' : ''}`;
                             } else {
-                                text = `ℹ️ System Event Notification`;
+                                text = `System Event Notification`;
                             }
                             prependNotif(text);
                             // play sound (best-effort) unless muted
                             try {
                                 const muted = (function(){ try { return localStorage.getItem('notif-muted') === '1'; } catch(e){ return false; } })();
-                                if (!muted && sound && typeof sound.play === 'function') { sound.currentTime = 0; sound.play().catch(()=>{}); }
+                                if (!muted) {
+                                    window._lastNotifSoundTs = Date.now();
+                                    const playFallbackChime = () => {
+                                        try {
+                                            const AC = window.AudioContext || window.webkitAudioContext;
+                                            if (!AC) return;
+                                            const ctx = new AC();
+                                            const osc = ctx.createOscillator();
+                                            const gain = ctx.createGain();
+                                            osc.type = 'sine';
+                                            osc.frequency.setValueAtTime(880, ctx.currentTime);
+                                            osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+                                            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                                            osc.connect(gain);
+                                            gain.connect(ctx.destination);
+                                            osc.start();
+                                            osc.stop(ctx.currentTime + 0.36);
+                                        } catch (_) {}
+                                    };
+                                    if (sound && typeof sound.play === 'function') {
+                                        sound.currentTime = 0;
+                                        const p = sound.play();
+                                        if (p && typeof p.catch === 'function') p.catch(playFallbackChime);
+                                    } else {
+                                        playFallbackChime();
+                                    }
+                                }
                             } catch(e){}
                             // auto-refresh live list pages (Reception, Patients, Tests & Results, Dashboard, Inventory)
                             try {
@@ -2427,7 +2673,7 @@
       })();
     </script>
 
-    <script src="/assets/button-guard.js?v=3.0.0"></script>
+    <script src="/assets/button-guard.js?v=3.1.0"></script>
     <script src="/assets/results-autocomplete.js"></script>
     <!-- Scripts injected from individual views (via express-ejs-layouts extractScripts) -->
     <%- script %>
@@ -2554,24 +2800,115 @@
       })();
     </script>
 
-    <!-- Global Security: Automatic CSRF token propagation for multipart/form-data forms -->
+    <!-- Global Security: Automatic CSRF token propagation for forms, programmatic submits, fetch, and AJAX -->
     <script>
       (function() {
         var token = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
         if (!token) return;
         window.__CSRF_TOKEN__ = token;
-        document.addEventListener('submit', function(e) {
-          var form = e.target;
+
+        function injectCsrf(form) {
           if (!form || form.tagName !== 'FORM') return;
-          var enc = (form.getAttribute('enctype') || '').toLowerCase();
-          if (enc.indexOf('multipart/form-data') !== -1) {
-            var action = form.getAttribute('action') || window.location.href;
-            if (action.indexOf('_csrf=') === -1) {
-              var delim = action.indexOf('?') === -1 ? '?' : '&';
-              form.setAttribute('action', action + delim + '_csrf=' + encodeURIComponent(token));
+          var method = (form.getAttribute('method') || 'GET').toUpperCase();
+          if (method === 'POST') {
+            if (!form.querySelector('input[name="_csrf"]')) {
+              var csrfInput = document.createElement('input');
+              csrfInput.type = 'hidden';
+              csrfInput.name = '_csrf';
+              csrfInput.value = token;
+              form.appendChild(csrfInput);
+            }
+            var enc = (form.getAttribute('enctype') || '').toLowerCase();
+            if (enc.indexOf('multipart/form-data') !== -1) {
+              var action = form.getAttribute('action') || window.location.href;
+              if (action.indexOf('_csrf=') === -1) {
+                var delim = action.indexOf('?') === -1 ? '?' : '&';
+                form.setAttribute('action', action + delim + '_csrf=' + encodeURIComponent(token));
+              }
             }
           }
+        }
+
+        // 1. Intercept standard submit events (event bubbling / capturing)
+        document.addEventListener('submit', function(e) {
+          injectCsrf(e.target);
         }, true);
+
+        // 2. Intercept programmatic form.submit() calls which bypass the submit event
+        if (typeof HTMLFormElement !== 'undefined' && HTMLFormElement.prototype) {
+          var _origSubmit = HTMLFormElement.prototype.submit;
+          HTMLFormElement.prototype.submit = function() {
+            try {
+              injectCsrf(this);
+            } catch (err) {
+              console.warn('[csrf-guard] error injecting token:', err);
+            }
+            return _origSubmit.apply(this, arguments);
+          };
+        }
+
+        // 3. Intercept window.fetch for non-GET same-origin requests
+        if (typeof window.fetch === 'function') {
+          var _origFetch = window.fetch;
+          window.fetch = function(input, init) {
+            init = init || {};
+            var method = (init.method || 'GET').toUpperCase();
+            if (['POST', 'PUT', 'DELETE', 'PATCH'].indexOf(method) !== -1) {
+              var isRelativeOrSameOrigin = true;
+              if (typeof input === 'string') {
+                if (input.startsWith('http://') || input.startsWith('https://')) {
+                  isRelativeOrSameOrigin = (typeof window.location !== 'undefined') && input.startsWith(window.location.origin);
+                }
+              }
+              if (isRelativeOrSameOrigin) {
+                if (!init.headers) {
+                  init.headers = {};
+                }
+                if (typeof Headers !== 'undefined' && init.headers instanceof Headers) {
+                  if (!init.headers.has('X-CSRF-Token') && !init.headers.has('CSRF-Token')) {
+                    init.headers.append('X-CSRF-Token', token);
+                  }
+                } else if (Array.isArray(init.headers)) {
+                  init.headers.push(['X-CSRF-Token', token]);
+                } else if (typeof init.headers === 'object') {
+                  if (!init.headers['X-CSRF-Token'] && !init.headers['CSRF-Token'] && !init.headers['x-csrf-token'] && !init.headers['csrf-token']) {
+                    init.headers['X-CSRF-Token'] = token;
+                  }
+                }
+              }
+            }
+            return _origFetch.call(this, input, init);
+          };
+        }
+
+        // 4. Intercept XMLHttpRequest for non-GET same-origin requests
+        if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
+          var _origOpen = XMLHttpRequest.prototype.open;
+          var _origSend = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(method, url) {
+            this._csrfMethod = (method || 'GET').toUpperCase();
+            this._csrfUrl = url;
+            return _origOpen.apply(this, arguments);
+          };
+          XMLHttpRequest.prototype.send = function() {
+            if (this._csrfMethod && ['POST', 'PUT', 'DELETE', 'PATCH'].indexOf(this._csrfMethod) !== -1) {
+              var isRelativeOrSameOrigin = true;
+              if (typeof this._csrfUrl === 'string') {
+                if (this._csrfUrl.startsWith('http://') || this._csrfUrl.startsWith('https://')) {
+                  isRelativeOrSameOrigin = (typeof window.location !== 'undefined') && this._csrfUrl.startsWith(window.location.origin);
+                }
+              }
+              if (isRelativeOrSameOrigin) {
+                try {
+                  this.setRequestHeader('X-CSRF-Token', token);
+                } catch (e) {
+                  // Ignore if headers cannot be set in current state
+                }
+              }
+            }
+            return _origSend.apply(this, arguments);
+          };
+        }
       })();
     </script>
 
@@ -2590,5 +2927,16 @@
     <% if (!isDocumentOrPrintPage) { %>
       <%- include('partials/gezynebot-widget') %>
     <% } %>
+    <!-- Client-Side Session Inactivity & Idle Warning (active for authenticated users) -->
+    <% if (!isDocumentOrPrintPage && typeof user !== 'undefined' && user && (typeof autoLogoutEnabled !== 'undefined' && autoLogoutEnabled)) { %>
+      <%- include('partials/idle-warning-modal') %>
+    <% } %>
+    <!-- Laboratory Bench Rapid Keyboard Shortcuts (Active for diagnostic results entry) -->
+    <%- include('partials/bench-shortcuts') %>
+    <!-- Clinical Night Duty Theme Engine -->
+    <%- include('partials/theme-engine') %>
+
+    <!-- Universal Barcode Accessioning & Feedback Engine -->
+    <%- include('partials/barcode-engine') %>
 </body>
 </html>

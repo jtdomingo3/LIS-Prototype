@@ -17,11 +17,8 @@ class SyncEngine {
     // Restore persistent Bearer token from disk on startup if available
     try {
       const fs = require('fs');
-      const path = require('path');
-      const os = require('os');
-      const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-      const tokenFile = path.join(baseDir, '.sync_token');
-      if (fs.existsSync(tokenFile)) {
+      const tokenFile = this._getTokenFilePath();
+      if (tokenFile && fs.existsSync(tokenFile)) {
         const saved = fs.readFileSync(tokenFile, 'utf8').trim();
         if (saved) {
           this._bearerToken = saved;
@@ -31,23 +28,37 @@ class SyncEngine {
     } catch (_) {}
   }
 
+  _getTokenFilePath() {
+    try {
+      const path = require('path');
+      const os = require('os');
+      const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
+      return path.join(baseDir, '.sync_token');
+    } catch (_) {
+      return null;
+    }
+  }
+
   setConflictStore(store) {
     this.conflictStore = store || null;
   }
 
-  /** Set a signed Bearer token directly and persist to disk. */
+  /** Set a signed Bearer token directly and persist to disk (or remove if null). */
   setBearerToken(token) {
     this._bearerToken = token || null;
-    if (token) {
-      try {
-        const fs = require('fs');
-        const path = require('path');
-        const os = require('os');
-        const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-        if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
-        fs.writeFileSync(path.join(baseDir, '.sync_token'), token, 'utf8');
-      } catch (_) {}
-    }
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const tokenFile = this._getTokenFilePath();
+      if (!tokenFile) return;
+      if (token) {
+        const dir = path.dirname(tokenFile);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(tokenFile, token, 'utf8');
+      } else if (fs.existsSync(tokenFile)) {
+        fs.unlinkSync(tokenFile);
+      }
+    } catch (_) {}
   }
 
   /** Store credentials so we can re-authenticate with the server when needed. */
@@ -66,7 +77,7 @@ class SyncEngine {
    */
   _getAutoLoginHash() {
     try {
-      const email = this._autoLoginEmail || (this._credentials && this._credentials.email) || 'admin@lab.com';
+      const email = this._autoLoginEmail || (this._credentials && this._credentials.email) || process.env.ADMIN_EMAIL || process.env.TEST_ADMIN_EMAIL || 'admin@lab.com';
       let users = [];
       if (this.dataStore && typeof this.dataStore.getCollection === 'function') {
         users = this.dataStore.getCollection('users') || [];
@@ -111,15 +122,12 @@ class SyncEngine {
     }
 
     const fs = require('fs');
-    const path = require('path');
-    const os = require('os');
-    const baseDir = (this.dataStore && this.dataStore.baseDir) ? this.dataStore.baseDir : path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
-    const tokenFile = path.join(baseDir, '.sync_token');
 
     // 2. Try loading cached Bearer token from disk if not forced
     if (!this._bearerToken && !force) {
       try {
-        if (fs.existsSync(tokenFile)) {
+        const tokenFile = this._getTokenFilePath();
+        if (tokenFile && fs.existsSync(tokenFile)) {
           const savedToken = fs.readFileSync(tokenFile, 'utf8').trim();
           if (savedToken) {
             this._bearerToken = savedToken;
@@ -271,10 +279,6 @@ class SyncEngine {
                   console.log('[Sync] 401 with cached Bearer token — clearing stale token and retrying with hash headers');
                   this.setBearerToken(null);
                   try {
-                    const tokenFile = path.join(baseDir, '.sync_token');
-                    if (fs.existsSync(tokenFile)) fs.unlinkSync(tokenFile);
-                  } catch (_) {}
-                  try {
                     result = await this._fetchJson(net, url, progressSender);
                     if (result) {
                       console.log('[Sync] retry succeeded with hash headers for', url);
@@ -291,7 +295,20 @@ class SyncEngine {
           if (!result) throw lastErr || new Error('no-data');
           if (!result || typeof result !== 'object') return { success: false, reason: 'invalid-json' };
 
-          // Merge known collections (best-effort) or replace when requested
+          // Extract IDs currently pending in the offline queue to preserve un-replayed local items
+          const pendingOps = (this.queue && typeof this.queue.getPending === 'function') ? this.queue.getPending() : [];
+          const preserveIds = new Set();
+          for (const op of pendingOps) {
+            if (op && op.body && typeof op.body === 'object') {
+              if (op.body.id) preserveIds.add(String(op.body.id));
+              if (op.body.patientId) preserveIds.add(String(op.body.patientId));
+              if (op.body.testId) preserveIds.add(String(op.body.testId));
+              if (op.body.client_id) preserveIds.add(String(op.body.client_id));
+              if (op.body.clientId) preserveIds.add(String(op.body.clientId));
+            }
+          }
+
+          // Merge known collections or replace when requested
           const collections = ['users', 'patients', 'tests', 'templates', 'counters', 'inventory', 'inventory_batches', 'inventory_transactions', 'equipment', 'equipment_logs', 'qc_controls', 'qc_entries', 'neqas_records', 'consultations', 'expenses', 'revenue_entries', 'cost_per_test', 'employees', 'payroll_records', 'hr_documents', 'leave_records', 'dtr_records', 'philhealth_records', 'healthcard_records'];
           let imported = 0;
           for (const col of collections) {
@@ -299,7 +316,7 @@ class SyncEngine {
               if (opts && opts.replace) {
                 this.dataStore.setCollection(col, result[col]);
               } else {
-                this.dataStore.mergeCollection(col, result[col]);
+                this.dataStore.mergeCollection(col, result[col], 'id', preserveIds);
               }
               imported += result[col].length;
             } else if (result[col] && typeof result[col] === 'object' && col === 'counters') {
@@ -793,9 +810,6 @@ class SyncEngine {
       const segs = pathname.replace(/\/$/,'').split('/').filter(Boolean);
       if (!segs.length) return;
 
-      const serverId = this._extractServerIdFromReplay(replayResult);
-      if (!serverId) return;
-
       let collection = (segs.length === 1) ? segs[0] : null; // e.g. 'patients' or 'tests'
       if (collection === 'philhealth') collection = 'philhealth_records';
       if (collection === 'healthcard') collection = 'healthcard_records';
@@ -806,21 +820,92 @@ class SyncEngine {
 
       // Prefer deterministic mapping when server echoed back a client_id in JSON response
       let clientId = null;
+      let parsed = null;
       try {
         if (replayResult && replayResult.body) {
-          const raw = typeof replayResult.body === 'string' ? replayResult.body.trim() : replayResult.body;
-          if (raw) {
-            const parsed = (typeof raw === 'string' && (raw.startsWith('{') || raw.startsWith('['))) ? JSON.parse(raw) : raw;
-            if (parsed) {
-              if (Array.isArray(parsed) && parsed.length) {
-                clientId = parsed[0] && (parsed[0].client_id || parsed[0].clientId) ? (parsed[0].client_id || parsed[0].clientId) : clientId;
-              } else if (parsed.client_id || parsed.clientId) {
-                clientId = parsed.client_id || parsed.clientId;
-              }
+          if (typeof replayResult.body === 'object' && replayResult.body !== null) {
+            parsed = replayResult.body;
+          } else if (typeof replayResult.body === 'string') {
+            const raw = replayResult.body.trim();
+            if (raw.startsWith('{') || raw.startsWith('[')) parsed = JSON.parse(raw);
+          }
+          if (parsed) {
+            if (Array.isArray(parsed) && parsed.length) {
+              clientId = parsed[0] && (parsed[0].client_id || parsed[0].clientId) ? (parsed[0].client_id || parsed[0].clientId) : clientId;
+            } else if (parsed.client_id || parsed.clientId) {
+              clientId = parsed.client_id || parsed.clientId;
             }
           }
         }
       } catch (e) { /* ignore parse errors */ }
+
+      // Specialized Multi-Test Package Mapping for Employment Packages / Batched Tests
+      let testItems = [];
+      if (Array.isArray(parsed)) {
+        testItems = parsed;
+      } else if (parsed && Array.isArray(parsed.tests)) {
+        testItems = parsed.tests;
+      }
+
+      if (collection === 'tests' && testItems.length > 0) {
+        const localTests = (this.dataStore && typeof this.dataStore.getCollection === 'function')
+          ? (this.dataStore.getCollection('tests') || [])
+          : [];
+        let anyMapped = false;
+        for (const srvTest of testItems) {
+          if (!srvTest) continue;
+          const sId = srvTest.id || srvTest._id;
+          const sTestId = srvTest.testId;
+          const sClientId = srvTest.client_id || srvTest.clientId;
+          if (!sId && !sTestId) continue;
+
+          // Find corresponding local test
+          let localTest = null;
+          if (sClientId) {
+            localTest = localTests.find(t => t && (t.client_id === sClientId || t.clientId === sClientId || t.id === sClientId));
+          }
+          if (!localTest && sTestId) {
+            localTest = localTests.find(t => t && t.testId === sTestId);
+          }
+          if (!localTest && sId) {
+            localTest = localTests.find(t => t && t.id === sId);
+          }
+
+          if (localTest) {
+            const oldLocalId = localTest.id;
+            const oldTestId = localTest.testId;
+
+            // 1. Map ID if server assigned a new/different UUID
+            if (sId && oldLocalId && oldLocalId !== sId) {
+              this.queue.replaceTempId(oldLocalId, sId);
+              if (this.dataStore && this.dataStore.db && this.dataStore.db.deleteTest) {
+                try { this.dataStore.db.deleteTest(oldLocalId); } catch (_) {}
+              }
+              localTest.id = sId;
+              if (!localTest.client_id) localTest.client_id = oldLocalId;
+              console.log(`[Sync] mapped local test id ${oldLocalId} -> server id ${sId}`);
+              anyMapped = true;
+            }
+
+            // 2. Automatically propagate adjusted testId if server resolved a collision
+            if (sTestId && oldTestId && oldTestId !== sTestId) {
+              console.log(`[Sync] Automatically adjusted testId for ${localTest.testType || 'Test'}: local ${oldTestId} -> server ${sTestId}`);
+              this.queue.replaceTempId(oldTestId, sTestId);
+              localTest.testId = sTestId;
+              anyMapped = true;
+            }
+
+            // Save updated test record to local SQLite
+            if (this.dataStore && this.dataStore.db && this.dataStore.db.upsertTest) {
+              try { this.dataStore.db.upsertTest(localTest); } catch (_) {}
+            }
+          }
+        }
+        if (anyMapped) return;
+      }
+
+      const serverId = this._extractServerIdFromReplay(replayResult);
+      if (!serverId) return;
 
       let localId = null;
       if (clientId && this.dataStore) {
@@ -838,32 +923,68 @@ class SyncEngine {
         console.log(`[Sync] no matching local ${collection} record found for queued operation; server id=${serverId}`);
         return;
       }
-      if (localId === serverId) return;
-      const replaced = this.queue.replaceTempId(localId, serverId);
-      if (replaced) console.log(`[Sync] mapped local ${collection} id ${localId} -> server id ${serverId}`);
+      if (localId !== serverId) {
+        const replaced = this.queue.replaceTempId(localId, serverId);
+        if (replaced) console.log(`[Sync] mapped local ${collection} id ${localId} -> server id ${serverId}`);
+      }
 
-      // Immediately re-key local record in SQLite / DataStore to prevent duplicate entry
+      // Immediately re-key local record in SQLite / DataStore to prevent duplicate entry & sync adjusted sequences
       if (this.dataStore && this.dataStore.db) {
         try {
           if (collection === 'patients') {
             const list = this.dataStore.getCollection('patients') || [];
-            const pt = list.find(p => p && (p.id === localId || p.id === String(localId)));
+            const pt = list.find(p => p && (p.id === localId || p.id === String(localId) || (serverId && (p.id === serverId || p.id === String(serverId)))));
             if (pt) {
-              if (this.dataStore.db.deletePatient) this.dataStore.db.deletePatient(localId);
-              pt.id = serverId;
-              if (!pt.client_id) pt.client_id = localId;
+              const oldPatientCode = pt.patientCode;
+              const oldPatientId = pt.patientId;
+              const serverPatientCode = parsed && parsed.patientCode;
+              const serverPatientId = parsed && parsed.patientId;
+
+              if (localId !== serverId) {
+                if (this.dataStore.db.deletePatient) this.dataStore.db.deletePatient(localId);
+                pt.id = serverId;
+                if (!pt.client_id) pt.client_id = localId;
+              }
+
+              // Propagate server-adjusted patientCode if collision was resolved
+              if (serverPatientCode && oldPatientCode && oldPatientCode !== serverPatientCode) {
+                console.log(`[Sync] Automatically adjusted patientCode: local ${oldPatientCode} -> server ${serverPatientCode}`);
+                this.queue.replaceTempId(oldPatientCode, serverPatientCode);
+                pt.patientCode = serverPatientCode;
+              }
+
+              // Propagate server-adjusted patientId if collision was resolved
+              if (serverPatientId && oldPatientId && oldPatientId !== serverPatientId) {
+                console.log(`[Sync] Automatically adjusted patientId: local ${oldPatientId} -> server ${serverPatientId}`);
+                this.queue.replaceTempId(oldPatientId, serverPatientId);
+                pt.patientId = serverPatientId;
+              }
+
               if (this.dataStore.db.upsertPatient) this.dataStore.db.upsertPatient(pt);
             }
           } else if (collection === 'tests') {
             const list = this.dataStore.getCollection('tests') || [];
-            const t = list.find(it => it && (it.id === localId || it.id === String(localId)));
+            const t = list.find(it => it && (it.id === localId || it.id === String(localId) || (serverId && (it.id === serverId || it.id === String(serverId)))));
             if (t) {
-              if (this.dataStore.db.deleteTest) this.dataStore.db.deleteTest(localId);
-              t.id = serverId;
-              if (!t.client_id) t.client_id = localId;
+              const oldTestId = t.testId;
+              const serverTestId = parsed && (parsed.testId || (parsed.test && parsed.test.testId));
+
+              if (localId !== serverId) {
+                if (this.dataStore.db.deleteTest) this.dataStore.db.deleteTest(localId);
+                t.id = serverId;
+                if (!t.client_id) t.client_id = localId;
+              }
+
+              // Propagate server-adjusted testId if collision was resolved
+              if (serverTestId && oldTestId && oldTestId !== serverTestId) {
+                console.log(`[Sync] Automatically adjusted testId: local ${oldTestId} -> server ${serverTestId}`);
+                this.queue.replaceTempId(oldTestId, serverTestId);
+                t.testId = serverTestId;
+              }
+
               if (this.dataStore.db.upsertTest) this.dataStore.db.upsertTest(t);
             }
-          } else if (collection === 'philhealth_records') {
+          } else if (collection === 'philhealth_records' && localId !== serverId) {
             const list = this.dataStore.getCollection('philhealth_records') || [];
             const r = list.find(it => it && (it.id === localId || it.id === String(localId)));
             if (r) {
@@ -897,17 +1018,21 @@ class SyncEngine {
     try {
       // Prefer JSON body first (most reliable source for created id)
       if (replayResult && replayResult.body) {
-        const body = (typeof replayResult.body === 'string') ? replayResult.body.trim() : replayResult.body;
-        if (typeof body === 'string' && (body.startsWith('{') || body.startsWith('['))) {
-          try {
-            const parsed = JSON.parse(body);
-            if (parsed) {
-              if (Array.isArray(parsed) && parsed.length && (parsed[0].id || parsed[0]._id)) return parsed[0].id || parsed[0]._id;
-              if (parsed.id) return parsed.id;
-              if (parsed._id) return parsed._id;
-              if (parsed && parsed.success && (parsed.id || parsed._id)) return parsed.id || parsed._id;
-            }
-          } catch (e) { /* ignore JSON parse errors */ }
+        let parsed = null;
+        if (typeof replayResult.body === 'object' && replayResult.body !== null) {
+          parsed = replayResult.body;
+        } else if (typeof replayResult.body === 'string') {
+          const body = replayResult.body.trim();
+          if (body.startsWith('{') || body.startsWith('[')) {
+            try { parsed = JSON.parse(body); } catch (e) { /* ignore JSON parse errors */ }
+          }
+        }
+        if (parsed) {
+          if (Array.isArray(parsed) && parsed.length && (parsed[0].id || parsed[0]._id)) return parsed[0].id || parsed[0]._id;
+          if (parsed.id) return parsed.id;
+          if (parsed._id) return parsed._id;
+          if (parsed.success && (parsed.id || parsed._id)) return parsed.id || parsed._id;
+          if (Array.isArray(parsed.tests) && parsed.tests.length && (parsed.tests[0].id || parsed.tests[0]._id)) return parsed.tests[0].id || parsed.tests[0]._id;
         }
       }
 

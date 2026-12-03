@@ -2,51 +2,139 @@
     <!-- Print Stylesheet specifically for Philippine Civil Service Form No. 48 -->
     <style>
         @media print {
-            body {
+            *, *::before, *::after {
+                box-sizing: border-box !important;
+            }
+            html, body {
                 background: white !important;
                 margin: 0 !important;
                 padding: 0 !important;
+                width: 100% !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            .sidebar, .header, .top-header, .flash-message, .no-print, .btn, #dtrControls, #dtrKpiBar {
+            .sidebar, .header, .top-header, .flash-message, .no-print, col.no-print, th.no-print, td.no-print, .btn, #dtrControls, #dtrKpiBar {
                 display: none !important;
             }
-            .main-content {
+            .main-content, .dtr-page-wrapper {
                 margin: 0 !important;
                 padding: 0 !important;
                 width: 100% !important;
-            }
-            .dtr-page-wrapper {
-                padding: 0 !important;
-                margin: 0 !important;
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
             }
             .ph-dtr-grid {
                 display: flex !important;
                 flex-direction: row !important;
-                justify-content: center !important;
-                gap: 20px !important;
+                justify-content: space-between !important;
+                gap: 8px !important;
                 width: 100% !important;
+                max-width: 100% !important;
+                flex-wrap: nowrap !important;
+                box-sizing: border-box !important;
+                margin: 0 auto !important;
             }
             .ph-dtr-sheet {
+                display: block !important;
                 box-shadow: none !important;
-                border: 1px solid #000 !important;
-                padding: 12px 14px !important;
+                border: 1.5px solid #000 !important;
+                padding: 5px 6px !important;
                 page-break-inside: avoid !important;
-                width: 48% !important;
-                max-width: 48% !important;
+                break-inside: avoid !important;
+                width: calc(50% - 4px) !important;
+                max-width: calc(50% - 4px) !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
+            }
+            #dtrCopy1, #dtrCopy2 {
+                display: block !important;
             }
             .ph-dtr-table {
-                font-size: 8pt !important;
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                border: 1.5px solid #000 !important;
+                font-size: 6.8pt !important;
+                margin-top: 4px !important;
             }
             .ph-dtr-table th, .ph-dtr-table td {
-                padding: 1px 2px !important;
-                line-height: 1.15 !important;
+                padding: 0.5px 1px !important;
+                height: 15px !important;
+                line-height: 1.1 !important;
+                text-align: center !important;
+                overflow: hidden !important;
+                white-space: nowrap !important;
+                box-sizing: border-box !important;
             }
+            .ph-dtr-table th {
+                font-size: 6.5pt !important;
+                font-weight: 700 !important;
+            }
+            .ph-dtr-table th.th-sub {
+                font-size: 6.2pt !important;
+            }
+            .col-day { width: 8.5% !important; }
+            .col-amin { width: 15.5% !important; }
+            .col-amout { width: 15.5% !important; }
+            .col-pmin { width: 15.5% !important; }
+            .col-pmout { width: 15.5% !important; }
+            .col-undhr { width: 14.5% !important; }
+            .col-undmin { width: 15% !important; }
             .dashed-row {
                 border-bottom: 1px dashed #000 !important;
             }
+            .dtr-hours-block {
+                font-size: 6.8pt !important;
+                line-height: 1.25 !important;
+                margin-top: 6px !important;
+            }
+            .dtr-cert-block {
+                margin-top: 8px !important;
+                font-size: 6.8pt !important;
+                line-height: 1.2 !important;
+            }
+            .dtr-cert-p {
+                margin: 0 0 4px 0 !important;
+                text-indent: 14px !important;
+                text-align: justify !important;
+                font-style: italic !important;
+            }
+            .dtr-sig-emp {
+                width: 82% !important;
+                margin: 12px auto 0 auto !important;
+                text-align: center !important;
+            }
+            .dtr-sig-line {
+                border-bottom: 1px solid #000000 !important;
+                padding-bottom: 1px !important;
+                font-weight: 800 !important;
+                text-transform: uppercase !important;
+                font-size: 7.2pt !important;
+                overflow: hidden !important;
+                white-space: nowrap !important;
+                text-overflow: ellipsis !important;
+            }
+            .dtr-sig-label {
+                font-size: 6.2pt !important;
+                font-style: italic !important;
+                margin-top: 1px !important;
+            }
+            .dtr-verify-block {
+                margin-top: 8px !important;
+            }
+            .dtr-verify-label {
+                font-style: italic !important;
+                font-size: 6.5pt !important;
+            }
+            .dtr-sig-incharge {
+                width: 82% !important;
+                margin: 12px auto 0 auto !important;
+                text-align: center !important;
+            }
             @page {
                 size: letter portrait;
-                margin: 0.3in 0.3in 0.3in 0.3in;
+                margin: 0.25in 0.25in;
             }
         }
 
@@ -120,6 +208,22 @@
         .dashed-row:hover .action-hover-btn {
             opacity: 1;
         }
+
+        .dtr-sig-line {
+            border-bottom: 1.5px solid #000000;
+            padding-bottom: 2px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .dtr-sig-label {
+            font-size: 0.74rem;
+            font-style: italic;
+            margin-top: 2px;
+        }
+        .dtr-verify-label {
+            font-style: italic;
+            font-size: 0.78rem;
+        }
     </style>
 
     <!-- Top Management & Staff Control Bar (Hidden on Print) -->
@@ -127,7 +231,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 12px;">
             <div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <a href="/hr/my" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #e0e7ff; color: #4338ca; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;">
+                    <a href="/hr/my" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #ecfdf5; color: #065f46; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-decoration: none;">
                         ← Back to My HR Portal
                     </a>
                     <% if (isManagement) { %>
@@ -137,7 +241,7 @@
                     <% } %>
                 </div>
                 <h2 style="margin: 8px 0 0 0; font-size: 1.45rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px;">
-                    <span>🇵🇭</span> Civil Service Form No. 48 (Daily Time Record)
+                     Civil Service Form No. 48 (Daily Time Record)
                 </h2>
                 <div style="font-size: 0.85rem; color: #64748b; margin-top: 2px;">
                     Official Philippine Standard DTR for <strong><%= employee.name %></strong> (<%= employee.position || 'Staff' %> • <%= employee.department %>)
@@ -171,21 +275,21 @@
                 <!-- View Mode Toggle (1-Up vs 2-Up Side-by-Side) -->
                 <div style="display: inline-flex; background: #e2e8f0; border-radius: 8px; padding: 2px;">
                     <button type="button" id="btnMode1Up" onclick="switchDtrViewMode('1up')" style="padding: 6px 12px; border: none; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer; background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-                        📄 Single Card
+                        <i class="fa fa-file-lines"></i> Single Card
                     </button>
                     <button type="button" id="btnMode2Up" onclick="switchDtrViewMode('2up')" style="padding: 6px 12px; border: none; border-radius: 6px; font-size: 0.8rem; font-weight: 700; cursor: pointer; background: transparent; color: #64748b;">
-                        📑 2-Up (PH CSC Standard)
+                        <i class="fa fa-file-invoice"></i> 2-Up (PH CSC Standard)
                     </button>
                 </div>
 
                 <!-- Log Punch Modal Button -->
                 <button type="button" onclick="openDtrModal('', '08:00', '12:00', '13:00', '17:00', '')" style="height: 38px; padding: 0 14px; background: #059669; color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);">
-                    <span>➕</span> Add / Correct Punch
+                    <i class="fa fa-plus"></i> Add / Correct Punch
                 </button>
 
                 <!-- Print Form 48 Button -->
                 <button type="button" onclick="printPhDtr()" style="height: 38px; padding: 0 14px; background: #0f172a; color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);">
-                    <span>🖨️</span> Print CSC Form 48
+                    <i class="fa fa-print"></i> Print CSC Form 48
                 </button>
             </div>
         </div>
@@ -195,7 +299,7 @@
             <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
                 <span><strong>Completed Duties:</strong> <span style="color: #059669; font-weight: 800;"><%= stats.completedDuties %></span> (<%= stats.full8HourDuties %> Full 8-hr)</span>
                 <span style="color: #cbd5e1;">|</span>
-                <span><strong>Valid Duty Rendered:</strong> <span style="color: #4f46e5; font-weight: 800;"><%= Number(stats.totalRenderedHours || 0).toFixed(1) %> hrs</span></span>
+                <span><strong>Valid Duty Rendered:</strong> <span style="color: #059669; font-weight: 800;"><%= Number(stats.totalRenderedHours || 0).toFixed(1) %> hrs</span></span>
                 <% if (stats.totalOvertimeHours > 0) { %>
                     <span style="color: #2563eb; font-weight: 700; font-size: 0.78rem;">(+<%= Number(stats.totalOvertimeHours).toFixed(1) %>h Approved OT)</span>
                 <% } %>
@@ -227,7 +331,7 @@
                     <% } %>
                 </div>
             <% } else { %>
-                <span style="background: #e0e7ff; color: #4338ca; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
+                <span style="background: #ecfdf5; color: #065f46; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700;">
                     Doctor Retainer (Exempt from 5-day week limit)
                 </span>
             <% } %>
@@ -238,7 +342,7 @@
     <div id="dtrGridContainer" class="ph-dtr-grid" style="display: flex; justify-content: center; gap: 24px; width: 100%; box-sizing: border-box;">
         
         <!-- ======================= FORM COPY 1 ======================= -->
-        <div class="ph-dtr-sheet" style="width: 100%; max-width: 540px; box-sizing: border-box;">
+        <div id="dtrCopy1" class="ph-dtr-sheet" style="width: 100%; max-width: 540px; box-sizing: border-box;">
             <!-- Form Header -->
             <div style="font-size: 0.76rem; font-style: italic; margin-bottom: 2px;">
                 Civil Service Form No. 48
@@ -261,17 +365,17 @@
             </div>
 
             <!-- Month & Official Hours Block -->
-            <div style="margin-top: 8px; font-size: 0.82rem; line-height: 1.35;">
+            <div class="dtr-hours-block" style="margin-top: 8px; font-size: 0.82rem; line-height: 1.35;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline;">
                     <div>
                         For the month of <span style="border-bottom: 1px solid #000; font-weight: 700; padding: 0 8px;"><%= monthName %></span>, 20<span style="border-bottom: 1px solid #000; font-weight: 700; padding: 0 4px;"><%= String(year).slice(-2) %></span>
                     </div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px;">
-                    <div style="width: 48%;">
+                    <div style="width: 38%; white-space: nowrap;">
                         Official hours for arrival<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;and departure
                     </div>
-                    <div style="width: 52%; text-align: right;">
+                    <div style="width: 62%; text-align: right; white-space: nowrap;">
                         Regular Days: <span style="border-bottom: 1px solid #000; font-weight: 600; padding: 0 4px;">8:00 AM - 5:00 PM</span><br>
                         Saturdays: <span style="border-bottom: 1px solid #000; font-weight: 600; padding: 0 4px;">As scheduled / Off</span>
                     </div>
@@ -280,21 +384,31 @@
 
             <!-- Standard Philippine CSC Form 48 Table -->
             <table class="ph-dtr-table">
+                <colgroup>
+                    <col class="col-day" style="width: 8.5%;">
+                    <col class="col-amin" style="width: 15.5%;">
+                    <col class="col-amout" style="width: 15.5%;">
+                    <col class="col-pmin" style="width: 15.5%;">
+                    <col class="col-pmout" style="width: 15.5%;">
+                    <col class="col-undhr" style="width: 14.5%;">
+                    <col class="col-undmin" style="width: 15%;">
+                    <col class="no-print" style="width: 32px;">
+                </colgroup>
                 <thead>
                     <tr>
-                        <th rowspan="2" class="b-double-r" style="width: 42px;">Days</th>
+                        <th rowspan="2" class="b-double-r col-day">Days</th>
                         <th colspan="2" class="b-double-r">A. M.</th>
                         <th colspan="2" class="b-double-r">P. M.</th>
-                        <th colspan="2" style="width: 90px;">UNDER TIME</th>
-                        <th rowspan="2" class="no-print" style="width: 32px; background: #f8fafc; font-size: 0.7rem; border-left: 1px solid #cbd5e1;">Edit</th>
+                        <th colspan="2">UNDER TIME</th>
+                        <th rowspan="2" class="no-print" style="background: #f8fafc; font-size: 0.7rem; border-left: 1px solid #cbd5e1;">Edit</th>
                     </tr>
                     <tr>
-                        <th class="b-solid-r" style="width: 60px; font-size: 0.72rem;">ARRIVAL</th>
-                        <th class="b-double-r" style="width: 65px; font-size: 0.72rem;">DEPARTURE</th>
-                        <th class="b-solid-r" style="width: 60px; font-size: 0.72rem;">ARRIVAL</th>
-                        <th class="b-double-r" style="width: 65px; font-size: 0.72rem;">DEPARTURE</th>
-                        <th class="b-solid-r" style="width: 45px; font-size: 0.72rem;">Hours</th>
-                        <th style="width: 45px; font-size: 0.72rem;">Minutes</th>
+                        <th class="b-solid-r th-sub col-amin">ARRIVAL</th>
+                        <th class="b-double-r th-sub col-amout">DEPARTURE</th>
+                        <th class="b-solid-r th-sub col-pmin">ARRIVAL</th>
+                        <th class="b-double-r th-sub col-pmout">DEPARTURE</th>
+                        <th class="b-solid-r th-sub col-undhr">Hours</th>
+                        <th class="th-sub col-undmin">Minutes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -304,7 +418,17 @@
                     %>
                         <tr class="dashed-row" 
                             <% if (!row.isPastMonthEnd) { %>
-                                onclick="openDtrModal('<%= row.date %>', '<%= r ? r.amIn : '' %>', '<%= r ? r.amOut : '' %>', '<%= r ? r.pmIn : '' %>', '<%= r ? r.pmOut : '' %>', '<%= r && r.notes ? r.notes.replace(/'/g, "\\'") : '' %>', '<%= r && r.isOtApproved ? '1' : '0' %>', '<%= r && r.approvedOtHours ? r.approvedOtHours : '' %>', '<%= r ? r.totalHours : '' %>', '<%= r ? (r.rawTotalHours || r.totalHours) : '' %>')"
+                                data-date="<%= row.date %>"
+                                data-amin="<%= r ? r.amIn : '' %>"
+                                data-amout="<%= r ? r.amOut : '' %>"
+                                data-pmin="<%= r ? r.pmIn : '' %>"
+                                data-pmout="<%= r ? r.pmOut : '' %>"
+                                data-notes="<%= r && r.notes ? r.notes : '' %>"
+                                data-isotapproved="<%= r && r.isOtApproved ? '1' : '0' %>"
+                                data-approvedot="<%= r && r.approvedOtHours ? r.approvedOtHours : '' %>"
+                                data-totalhours="<%= r ? r.totalHours : '' %>"
+                                data-rawhours="<%= r ? (r.rawTotalHours || r.totalHours) : '' %>"
+                                onclick="openDtrModalFromRow(this)"
                                 title="Click to log or correct duty punches for day <%= row.dayNum %>"
                             <% } %>>
                             
@@ -356,7 +480,7 @@
                                         data-rawhours="<%= r ? (r.rawTotalHours || r.totalHours) : '' %>"
                                         onclick="event.stopPropagation(); openDtrModalFromBtn(this);"
                                         style="background: transparent; border: none; cursor: pointer; padding: 2px;">
-                                        ✏️
+                                        <i class="fa fa-pencil"></i>
                                     </button>
                                 </td>
                             <% } else if (row.isWeekend) { %>
@@ -367,7 +491,17 @@
                                 <td class="b-solid-r"></td>
                                 <td></td>
                                 <td class="no-print" style="text-align: center; padding: 0;">
-                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #4338ca;">✏️</span>
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
+                                </td>
+                            <% } else if (r && r.notes) { %>
+                                <!-- Note logged (e.g. Leave, Absent, Official Business) -->
+                                <td colspan="4" class="b-double-r" style="text-align: center; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; color: #065f46; background: #ecfdf5;">
+                                    <%= r.notes.toUpperCase() %>
+                                </td>
+                                <td class="b-solid-r"></td>
+                                <td></td>
+                                <td class="no-print" style="text-align: center; padding: 0;">
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
                                 </td>
                             <% } else { %>
                                 <!-- Weekday with no duty logged yet -->
@@ -378,7 +512,7 @@
                                 <td class="b-solid-r"></td>
                                 <td></td>
                                 <td class="no-print" style="text-align: center; padding: 0;">
-                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #4338ca;">✏️</span>
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
                                 </td>
                             <% } %>
                         </tr>
@@ -386,8 +520,8 @@
 
                     <!-- Total Row -->
                     <tr class="b-solid-t b-solid-b" style="background: #ffffff; font-weight: 700;">
-                        <td colspan="5" class="b-double-r" style="text-align: left; padding-left: 12px; font-weight: 800; letter-spacing: 0.05em;">
-                            TOTAL ....................................................................
+                        <td colspan="5" class="b-double-r" style="text-align: left; padding-left: 8px; font-weight: 800; letter-spacing: 0.05em; overflow: hidden; white-space: nowrap;">
+                            TOTAL <span style="letter-spacing: 1px;">..................</span>
                         </td>
                         <td class="b-solid-r" style="text-align: center; font-weight: 800;">
                             <%= totalUndertimeHours > 0 ? totalUndertimeHours : '' %>
@@ -401,31 +535,31 @@
             </table>
 
             <!-- Bottom Certification & Signature Lines (Mandatory PH CSC Form 48) -->
-            <div style="margin-top: 14px; font-size: 0.78rem; line-height: 1.35;">
-                <p style="text-align: justify; font-style: italic; margin: 0 0 16px 0; text-indent: 20px;">
+            <div class="dtr-cert-block" style="margin-top: 14px; font-size: 0.78rem; line-height: 1.35;">
+                <p class="dtr-cert-p" style="text-align: justify; font-style: italic; margin: 0 0 16px 0; text-indent: 20px;">
                     I certify on my honor that the above is a true and correct report of the hours of work performed, record of which was made daily at the time of arrival and departure from office.
                 </p>
 
                 <!-- Employee Signature Line -->
-                <div style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
-                    <div style="border-bottom: 1.5px solid #000000; padding-bottom: 2px; font-weight: 800; text-transform: uppercase;">
+                <div class="dtr-sig-emp" style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
+                    <div class="dtr-sig-line">
                         <%= employee.name %>
                     </div>
-                    <div style="font-size: 0.74rem; font-style: italic; margin-top: 2px;">
+                    <div class="dtr-sig-label">
                         (Signature of Employee)
                     </div>
                 </div>
 
                 <!-- Verification Block -->
-                <div style="margin-top: 18px;">
-                    <div style="font-style: italic; font-size: 0.78rem;">
+                <div class="dtr-verify-block" style="margin-top: 18px;">
+                    <div class="dtr-verify-label">
                         Verified as to the prescribed office hours:
                     </div>
-                    <div style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
-                        <div style="border-bottom: 1.5px solid #000000; padding-bottom: 2px; font-weight: 800; text-transform: uppercase;">
+                    <div class="dtr-sig-incharge" style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
+                        <div class="dtr-sig-line">
                             <%= employee.department === 'Clinical Laboratory' ? 'Pathologist / Laboratory Director' : 'HR Officer / Head of Clinic' %>
                         </div>
-                        <div style="font-size: 0.74rem; font-style: italic; margin-top: 2px;">
+                        <div class="dtr-sig-label">
                             In Charge
                         </div>
                     </div>
@@ -457,17 +591,17 @@
             </div>
 
             <!-- Month & Official Hours Block -->
-            <div style="margin-top: 8px; font-size: 0.82rem; line-height: 1.35;">
+            <div class="dtr-hours-block" style="margin-top: 8px; font-size: 0.82rem; line-height: 1.35;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline;">
                     <div>
                         For the month of <span style="border-bottom: 1px solid #000; font-weight: 700; padding: 0 8px;"><%= monthName %></span>, 20<span style="border-bottom: 1px solid #000; font-weight: 700; padding: 0 4px;"><%= String(year).slice(-2) %></span>
                     </div>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px;">
-                    <div style="width: 48%;">
+                    <div style="width: 38%; white-space: nowrap;">
                         Official hours for arrival<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;and departure
                     </div>
-                    <div style="width: 52%; text-align: right;">
+                    <div style="width: 62%; text-align: right; white-space: nowrap;">
                         Regular Days: <span style="border-bottom: 1px solid #000; font-weight: 600; padding: 0 4px;">8:00 AM - 5:00 PM</span><br>
                         Saturdays: <span style="border-bottom: 1px solid #000; font-weight: 600; padding: 0 4px;">As scheduled / Off</span>
                     </div>
@@ -476,21 +610,31 @@
 
             <!-- Table Duplicate -->
             <table class="ph-dtr-table">
+                <colgroup>
+                    <col class="col-day" style="width: 8.5%;">
+                    <col class="col-amin" style="width: 15.5%;">
+                    <col class="col-amout" style="width: 15.5%;">
+                    <col class="col-pmin" style="width: 15.5%;">
+                    <col class="col-pmout" style="width: 15.5%;">
+                    <col class="col-undhr" style="width: 14.5%;">
+                    <col class="col-undmin" style="width: 15%;">
+                    <col class="no-print" style="width: 32px;">
+                </colgroup>
                 <thead>
                     <tr>
-                        <th rowspan="2" class="b-double-r" style="width: 42px;">Days</th>
+                        <th rowspan="2" class="b-double-r col-day">Days</th>
                         <th colspan="2" class="b-double-r">A. M.</th>
                         <th colspan="2" class="b-double-r">P. M.</th>
-                        <th colspan="2" style="width: 90px;">UNDER TIME</th>
-                        <th rowspan="2" class="no-print" style="width: 32px; background: #f8fafc; font-size: 0.7rem; border-left: 1px solid #cbd5e1;">Edit</th>
+                        <th colspan="2">UNDER TIME</th>
+                        <th rowspan="2" class="no-print" style="background: #f8fafc; font-size: 0.7rem; border-left: 1px solid #cbd5e1;">Edit</th>
                     </tr>
                     <tr>
-                        <th class="b-solid-r" style="width: 60px; font-size: 0.72rem;">ARRIVAL</th>
-                        <th class="b-double-r" style="width: 65px; font-size: 0.72rem;">DEPARTURE</th>
-                        <th class="b-solid-r" style="width: 60px; font-size: 0.72rem;">ARRIVAL</th>
-                        <th class="b-double-r" style="width: 65px; font-size: 0.72rem;">DEPARTURE</th>
-                        <th class="b-solid-r" style="width: 45px; font-size: 0.72rem;">Hours</th>
-                        <th style="width: 45px; font-size: 0.72rem;">Minutes</th>
+                        <th class="b-solid-r th-sub col-amin">ARRIVAL</th>
+                        <th class="b-double-r th-sub col-amout">DEPARTURE</th>
+                        <th class="b-solid-r th-sub col-pmin">ARRIVAL</th>
+                        <th class="b-double-r th-sub col-pmout">DEPARTURE</th>
+                        <th class="b-solid-r th-sub col-undhr">Hours</th>
+                        <th class="th-sub col-undmin">Minutes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -500,7 +644,18 @@
                     %>
                         <tr class="dashed-row" 
                             <% if (!row.isPastMonthEnd) { %>
-                                onclick="openDtrModal('<%= row.date %>', '<%= r ? r.amIn : '' %>', '<%= r ? r.amOut : '' %>', '<%= r ? r.pmIn : '' %>', '<%= r ? r.pmOut : '' %>', '<%= r && r.notes ? r.notes.replace(/'/g, "\\'") : '' %>', '<%= r && r.isOtApproved ? '1' : '0' %>', '<%= r && r.approvedOtHours ? r.approvedOtHours : '' %>', '<%= r ? r.totalHours : '' %>', '<%= r ? (r.rawTotalHours || r.totalHours) : '' %>')"
+                                data-date="<%= row.date %>"
+                                data-amin="<%= r ? r.amIn : '' %>"
+                                data-amout="<%= r ? r.amOut : '' %>"
+                                data-pmin="<%= r ? r.pmIn : '' %>"
+                                data-pmout="<%= r ? r.pmOut : '' %>"
+                                data-notes="<%= r && r.notes ? r.notes : '' %>"
+                                data-isotapproved="<%= r && r.isOtApproved ? '1' : '0' %>"
+                                data-approvedot="<%= r && r.approvedOtHours ? r.approvedOtHours : '' %>"
+                                data-totalhours="<%= r ? r.totalHours : '' %>"
+                                data-rawhours="<%= r ? (r.rawTotalHours || r.totalHours) : '' %>"
+                                onclick="openDtrModalFromRow(this)"
+                                title="Click to log or correct duty punches for day <%= row.dayNum %>"
                             <% } %>>
                             
                             <td class="b-double-r" style="text-align: center; font-weight: 700; <%= row.isWeekend ? 'color: #475569;' : '' %>">
@@ -548,7 +703,7 @@
                                         data-rawhours="<%= r ? (r.rawTotalHours || r.totalHours) : '' %>"
                                         onclick="event.stopPropagation(); openDtrModalFromBtn(this);"
                                         style="background: transparent; border: none; cursor: pointer; padding: 2px;">
-                                        ✏️
+                                        <i class="fa fa-pencil"></i>
                                     </button>
                                 </td>
                             <% } else if (row.isWeekend) { %>
@@ -558,7 +713,16 @@
                                 <td class="b-solid-r"></td>
                                 <td></td>
                                 <td class="no-print" style="text-align: center; padding: 0;">
-                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #4338ca;">✏️</span>
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
+                                </td>
+                            <% } else if (r && r.notes) { %>
+                                <td colspan="4" class="b-double-r" style="text-align: center; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; color: #065f46; background: #ecfdf5;">
+                                    <%= r.notes.toUpperCase() %>
+                                </td>
+                                <td class="b-solid-r"></td>
+                                <td></td>
+                                <td class="no-print" style="text-align: center; padding: 0;">
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
                                 </td>
                             <% } else { %>
                                 <td class="b-solid-r" style="text-align: center; color: #94a3b8;"></td>
@@ -568,15 +732,15 @@
                                 <td class="b-solid-r"></td>
                                 <td></td>
                                 <td class="no-print" style="text-align: center; padding: 0;">
-                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #4338ca;">✏️</span>
+                                    <span class="action-hover-btn" style="font-size: 0.75rem; color: #065f46;"><i class="fa fa-pencil"></i></span>
                                 </td>
                             <% } %>
                         </tr>
                     <% }) %>
 
                     <tr class="b-solid-t b-solid-b" style="background: #ffffff; font-weight: 700;">
-                        <td colspan="5" class="b-double-r" style="text-align: left; padding-left: 12px; font-weight: 800; letter-spacing: 0.05em;">
-                            TOTAL ....................................................................
+                        <td colspan="5" class="b-double-r" style="text-align: left; padding-left: 8px; font-weight: 800; letter-spacing: 0.05em; overflow: hidden; white-space: nowrap;">
+                            TOTAL <span style="letter-spacing: 1px;">..................</span>
                         </td>
                         <td class="b-solid-r" style="text-align: center; font-weight: 800;">
                             <%= totalUndertimeHours > 0 ? totalUndertimeHours : '' %>
@@ -590,29 +754,29 @@
             </table>
 
             <!-- Signature Lines -->
-            <div style="margin-top: 14px; font-size: 0.78rem; line-height: 1.35;">
-                <p style="text-align: justify; font-style: italic; margin: 0 0 16px 0; text-indent: 20px;">
+            <div class="dtr-cert-block" style="margin-top: 14px; font-size: 0.78rem; line-height: 1.35;">
+                <p class="dtr-cert-p" style="text-align: justify; font-style: italic; margin: 0 0 16px 0; text-indent: 20px;">
                     I certify on my honor that the above is a true and correct report of the hours of work performed, record of which was made daily at the time of arrival and departure from office.
                 </p>
 
-                <div style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
-                    <div style="border-bottom: 1.5px solid #000000; padding-bottom: 2px; font-weight: 800; text-transform: uppercase;">
+                <div class="dtr-sig-emp" style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
+                    <div class="dtr-sig-line">
                         <%= employee.name %>
                     </div>
-                    <div style="font-size: 0.74rem; font-style: italic; margin-top: 2px;">
+                    <div class="dtr-sig-label">
                         (Signature of Employee)
                     </div>
                 </div>
 
-                <div style="margin-top: 18px;">
-                    <div style="font-style: italic; font-size: 0.78rem;">
+                <div class="dtr-verify-block" style="margin-top: 18px;">
+                    <div class="dtr-verify-label">
                         Verified as to the prescribed office hours:
                     </div>
-                    <div style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
-                        <div style="border-bottom: 1.5px solid #000000; padding-bottom: 2px; font-weight: 800; text-transform: uppercase;">
+                    <div class="dtr-sig-incharge" style="width: 82%; margin: 26px auto 0 auto; text-align: center;">
+                        <div class="dtr-sig-line">
                             <%= employee.department === 'Clinical Laboratory' ? 'Pathologist / Laboratory Director' : 'HR Officer / Head of Clinic' %>
                         </div>
-                        <div style="font-size: 0.74rem; font-style: italic; margin-top: 2px;">
+                        <div class="dtr-sig-label">
                             In Charge
                         </div>
                     </div>
@@ -652,11 +816,11 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #475569; text-transform: uppercase;">Duty Date *</label>
                         <div style="display: flex; gap: 6px;">
-                            <button type="button" onclick="setStandardDtrHours()" style="padding: 3px 8px; background: #e0e7ff; color: #4338ca; border: 1px solid #c7d2fe; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+                            <button type="button" onclick="setStandardDtrHours()" style="padding: 3px 8px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
                                 ⏰ Standard (8AM - 5PM)
                             </button>
                             <button type="button" onclick="clearDtrHours()" style="padding: 3px 8px; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.74rem; font-weight: 600; cursor: pointer;">
-                                ⚪ Clear (Off)
+                                Clear (Off)
                             </button>
                         </div>
                     </div>
@@ -665,8 +829,8 @@
 
                 <!-- Morning Shift (AM) -->
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px;">
-                    <div style="font-size: 0.8rem; font-weight: 700; color: #4338ca; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                        <span>🌅</span> Morning Shift (A. M.)
+                    <div style="font-size: 0.8rem; font-weight: 700; color: #065f46; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                        <i class="fa fa-sun" style="color:#f59e0b; margin-right:4px;"></i> Morning Shift (A. M.)
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <div>
@@ -683,7 +847,7 @@
                 <!-- Afternoon Shift (PM) -->
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px;">
                     <div style="font-size: 0.8rem; font-weight: 700; color: #0284c7; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                        <span>☀️</span> Afternoon Shift (P. M.)
+                        <i class="fa fa-sun" style="color:#ea580c; margin-right:4px;"></i> Afternoon Shift (P. M.)
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <div>
@@ -712,7 +876,7 @@
                 <% if (isManagement) { %>
                     <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px 14px;">
                         <div style="font-size: 0.78rem; font-weight: 700; color: #166534; text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                            <span>⚙️ Supervisor Overtime Approval</span>
+                            <span><i class="fa fa-gear"></i> Supervisor Overtime Approval</span>
                             <span style="font-size: 0.7rem; background: #dcfce7; color: #166534; padding: 1px 6px; border-radius: 4px; font-weight: 700;">Owner / Manager / HR</span>
                         </div>
                         
@@ -752,7 +916,7 @@
                     Cancel
                 </button>
                 <button type="submit" style="padding: 8px 20px; background: #059669; color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);">
-                    <span>💾</span> Save Record
+                    <span><i class="fa fa-floppy-disk"></i></span> Save Record
                 </button>
             </div>
         </form>
@@ -797,6 +961,7 @@ function printPhDtr() {
 }
 
 function openDtrModalFromBtn(btn) {
+    if (!btn) return;
     const date = btn.getAttribute('data-date') || '';
     const amIn = btn.getAttribute('data-amin') || '';
     const amOut = btn.getAttribute('data-amout') || '';
@@ -808,6 +973,11 @@ function openDtrModalFromBtn(btn) {
     const totalHours = btn.getAttribute('data-totalhours') || '';
     const rawHours = btn.getAttribute('data-rawhours') || '';
     openDtrModal(date, amIn, amOut, pmIn, pmOut, notes, isOtApproved, approvedOt, totalHours, rawHours);
+}
+
+function openDtrModalFromRow(row) {
+    if (!row) return;
+    openDtrModalFromBtn(row);
 }
 
 function openDtrModal(date, amIn, amOut, pmIn, pmOut, notes, isOtApproved, approvedOt, totalHours, rawHours) {
@@ -824,11 +994,20 @@ function openDtrModal(date, amIn, amOut, pmIn, pmOut, notes, isOtApproved, appro
 
     const todayStr = new Date().toISOString().slice(0, 10);
     dateInput.value = date || todayStr;
-    // Default to pre-filled 8:00 AM - 12:00 PM, 1:00 PM - 5:00 PM if no punches provided
-    amInInput.value = (amIn !== undefined && amIn !== '') ? amIn : '08:00';
-    amOutInput.value = (amOut !== undefined && amOut !== '') ? amOut : '12:00';
-    pmInInput.value = (pmIn !== undefined && pmIn !== '') ? pmIn : '13:00';
-    pmOutInput.value = (pmOut !== undefined && pmOut !== '') ? pmOut : '17:00';
+
+    // Respect exact punch values passed in (e.g. empty string if unlogged or cleared).
+    // Only default to 08:00 - 17:00 when clicked without a date (fresh manual punch).
+    if (date && (amIn !== undefined && amIn !== null)) {
+        amInInput.value = amIn;
+        amOutInput.value = amOut || '';
+        pmInInput.value = pmIn || '';
+        pmOutInput.value = pmOut || '';
+    } else {
+        amInInput.value = amIn || '08:00';
+        amOutInput.value = amOut || '12:00';
+        pmInInput.value = pmIn || '13:00';
+        pmOutInput.value = pmOut || '17:00';
+    }
     notesInput.value = notes || '';
 
     if (isOtApprovedEl) {
@@ -878,8 +1057,22 @@ function recomputeDtrModalHours() {
     const pmIn = timeToMins(document.getElementById('dtrPmIn').value);
     const pmOut = timeToMins(document.getElementById('dtrPmOut').value);
 
-    let amMins = (amIn !== null && amOut !== null && amOut > amIn) ? (amOut - amIn) : 0;
-    let pmMins = (pmIn !== null && pmOut !== null && pmOut > pmIn) ? (pmOut - pmIn) : 0;
+    let amMins = 0;
+    if (amIn !== null && amOut !== null) {
+        amMins = (amOut >= amIn) ? (amOut - amIn) : ((amOut + 1440) - amIn);
+    }
+    let pmMins = 0;
+    if (pmIn !== null && pmOut !== null) {
+        pmMins = (pmOut >= pmIn) ? (pmOut - pmIn) : ((pmOut + 1440) - pmIn);
+    }
+
+    // Support continuous duty if amOut/pmIn are blank but amIn/pmOut are filled
+    if (amMins === 0 && pmMins === 0 && amIn !== null && pmOut !== null) {
+        const span = (pmOut >= amIn) ? (pmOut - amIn) : ((pmOut + 1440) - amIn);
+        const netMinutes = span >= 300 ? Math.max(0, span - 60) : span;
+        amMins = Math.min(240, netMinutes);
+        pmMins = Math.max(0, netMinutes - amMins);
+    }
 
     const totalMinutes = amMins + pmMins;
     const rawTotalHours = Math.round((totalMinutes / 60) * 100) / 100;
@@ -924,14 +1117,14 @@ function recomputeDtrModalHours() {
         hoursEl.style.color = '#065f46';
 
         if (isApproved && approvedOt > 0) {
-            badgeEl.innerHTML = '✅ <strong>8-Hour Valid Duty Completed + ' + approvedOt.toFixed(2) + ' hrs Approved Overtime (' + creditedHours.toFixed(2) + ' hrs total credited)</strong>';
+            badgeEl.innerHTML = '<i class="fa fa-circle-check" style="color:#059669; margin-right:4px;"></i> <strong>8-Hour Valid Duty Completed + ' + approvedOt.toFixed(2) + ' hrs Approved Overtime (' + creditedHours.toFixed(2) + ' hrs total credited)</strong>';
             badgeEl.style.color = '#065f46';
         } else {
             let noteStr = '';
             if (rawTotalHours > 8.0) {
                 noteStr = '<div style="font-size: 0.74rem; color: #475569; margin-top: 4px; font-weight: normal;">ℹ️ Actual punch shift: <strong>' + rawTotalHours.toFixed(2) + ' hrs</strong>. Per laboratory policy, valid duty is counted as <strong>8.0 hrs</strong>. Any overtime requires head/manager approval to be credited.</div>';
             }
-            badgeEl.innerHTML = '✅ <strong>8-Hour Valid Duty Completed (1.0 Duty Credit • 8.0 hrs credited)</strong>' + noteStr;
+            badgeEl.innerHTML = '<i class="fa fa-circle-check" style="color:#059669; margin-right:4px;"></i> <strong>8-Hour Valid Duty Completed (1.0 Duty Credit • 8.0 hrs credited)</strong>' + noteStr;
             badgeEl.style.color = '#065f46';
         }
     } else if (rawTotalHours > 0) {
@@ -939,7 +1132,7 @@ function recomputeDtrModalHours() {
         boxEl.style.borderColor = '#fde68a';
         hoursEl.style.color = '#92400e';
         const shortMins = 480 - totalMinutes;
-        badgeEl.innerHTML = '⚠️ <strong>Undertime: ' + rawTotalHours.toFixed(1) + ' hrs (' + shortMins + ' mins short of 8-hour duty)</strong>';
+        badgeEl.innerHTML = ' <strong>Undertime: ' + rawTotalHours.toFixed(1) + ' hrs (' + shortMins + ' mins short of 8-hour duty)</strong>';
         badgeEl.style.color = '#92400e';
     } else {
         boxEl.style.background = '#f8fafc';

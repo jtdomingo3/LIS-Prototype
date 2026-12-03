@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.1.0] - 2026-11-09
+
+### Security Hardening & AWS Inspector Compliance
+- **Zero Leaked Test Credentials**:
+  - Eliminated all hardcoded test accounts (`admin@lab.com`) and plain-text passwords from all 24 test and script files.
+  - Implemented dynamic secret loader (`test/test-auth-config.js` via `getTestCredentials()`), resolving credentials from gitignored `.env` with synthetic fallback (`test-admin@local.test`).
+  - Decoupled server admin email to dynamic `ADMIN_EMAIL` environment variable across fullstack server, seed script, desktop tray, and standalone sync engine.
+  - Upgraded test authentication from plaintext password submissions to cryptographically verified JWT Bearer tokens.
+- **SQLite Database & Runtime Secret Isolation**:
+  - Untracked SQLite runtime WAL/SHM artifacts (`lis-data.db-wal`, `lis-data.db-shm`, `lis.sqlite`) and local secret files (`.data_users_secret`) from Git tracking.
+  - Hardened global `.gitignore` to prevent any runtime database buffers or encryption keyfiles from accidental repository commits.
+- **AWS Inspector & OWASP Top 10 Remediation**:
+  - Validated 100/100 automated security audit score across both central server and standalone workstation (`tools/security-audit/run-security-audit.js`).
+  - Enforced strict TLS verification (CWE-295), dynamic CSPRNG keys (CWE-798), DOM XSS resilience (CWE-79), and dependency CVE overrides.
+
+### Added
+- **Pre-Build Test Gate & Post-Build Freshness Verification**:
+  - Compulsory test execution prior to Windows setup compilation: all 22 system test suites must pass 100%, otherwise compilation is aborted immediately.
+  - Automated post-build verification validating installer `.exe` creation time, binary sanity (>50MB), embedded Git commit SHA matching active repository HEAD, and zero secret leaks.
+  - Builder / Publisher identity standardized to **`Gezyne-Jamir Software Tech`**.
+- **Universal REST API Testing Collection**:
+  - Created vendor-neutral REST API test collection in `collections/` covering 72 endpoints across 18 clinical modules.
+- **KaTeX Mathematical Formula Rendering**:
+  - Full LaTeX formula parsing with KaTeX integration, display equations (`$$...$$`), and single-dollar currency isolation.
+
+### Changed
+- **System-Wide Version Milestone Bump**: Updated central fullstack server, standalone desktop client, system tray launcher, and mobile companion app to **Version 3.1.0**.
+
+---
+
 ## [3.0.0] - 2026-10-22
 
 ### Added
@@ -159,7 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Automatic non-destructive migration (`migrateLegacyFiles`) of existing `lis-data.db`, `.env`, `data.json`, and `data-users.json` from `ProgramData` and user profile directories.
   - Aligned data directory with existing `~/Documents/LIS/backup`, `~/Documents/LIS/reports`, and `~/Documents/LIS/logs`.
 - **Default Admin Account Auto-Seeding**:
-  - Automatic seeding of default administrator account (`admin@lab.com` / `admin123`) into SQLite on startup whenever the `users` table is empty, preventing lockout after fresh installs or resets.
+  - Automatic seeding of default administrator account (`admin@lab.com`) into SQLite on startup whenever the `users` table is empty, preventing lockout after fresh installs or resets.
   - Zero plaintext passwords in code or disk; uses cost-factor 12 Bcrypt hash (`$2a$12$...`).
 - **WebAssembly SQLite (`sql.js`) Persistence Hardening**:
   - Unreferenced 30-second periodic auto-flush safety net guaranteeing in-memory transactions reach disk.
@@ -167,7 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Process exit listeners for `SIGTERM`, `SIGINT`, `beforeExit`, and `exit`.
 - **Server Settings & Maintenance Recovery Suite (Electron Tray)**:
   - Overhauled all 4 recovery and maintenance buttons in the Electron Server Tray modal:
-    1. **Restore Default Users**: Restores `admin@lab.com` / `admin123` with role `Admin`.
+    1. **Restore Default Users**: Restores `admin@lab.com` with role `Admin`.
     2. **Reset Data Database**: Safely clears patient, test, and template records to an initial state while preserving user accounts and configuration.
     3. **Upload data.json**: Imports patient, test, and template backups directly into active SQLite database.
     4. **Upload data-users.json**: Imports user accounts and passwords directly into active SQLite database with universal support for raw arrays `[...]`, `{ users: [...] }`, and `{ data: [...] }`.

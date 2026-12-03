@@ -183,8 +183,14 @@ router.get('/', requireAuth, async (req, res) => {
       const headers = { 'Accept': 'application/json' };
       if (req.session && req.session.user) {
         const { generateSyncToken } = require('../lib/syncAuth');
+        let pw = req.session.user.password;
+        if (!pw) {
+          const allUsers = (global.db && typeof global.db.getUsers === 'function') ? global.db.getUsers() : ((req.app.locals.dataStore && req.app.locals.dataStore.getCollection) ? req.app.locals.dataStore.getCollection('users') : []);
+          const match = Array.isArray(allUsers) ? allUsers.find(u => u && u.email && u.email.toLowerCase() === req.session.user.email.toLowerCase()) : null;
+          if (match && match.password) pw = match.password;
+        }
         headers['X-LIS-Sync-Email'] = req.session.user.email;
-        headers['X-LIS-Sync-Hash'] = generateSyncToken(req.session.user.email, req.session.user.password || '');
+        headers['X-LIS-Sync-Hash'] = generateSyncToken(req.session.user.email, pw || '');
       }
 
       const resp = await fetch(`${cleanUrl}/settings?format=json`, { headers, signal: controller.signal });
@@ -246,6 +252,8 @@ router.get('/', requireAuth, async (req, res) => {
       maskedKey,
       currentModel,
       requirePaymentAmount,
+    autoLogoutEnabled: Boolean(settings.autoLogoutEnabled),
+    idleTimeoutMinutes: parseInt(settings.idleTimeoutMinutes, 10) || 15,
       doctor1Name: settings.doctor1Name || process.env.DOCTOR_1_NAME || 'Dr. Lorenzo',
       doctor2Name: settings.doctor2Name || process.env.DOCTOR_2_NAME || 'Dr. Arcilla',
       gezynePath: settings.gezynePath || process.env.GEZYNE_PATH || '',
@@ -385,8 +393,14 @@ router.post('/sync-from-server', requireAuth, canManageUsers, async (req, res) =
     const headers = { 'Accept': 'application/json' };
     if (req.session && req.session.user) {
       const { generateSyncToken } = require('../lib/syncAuth');
+      let pw = req.session.user.password;
+      if (!pw) {
+        const allUsers = (global.db && typeof global.db.getUsers === 'function') ? global.db.getUsers() : ((req.app.locals.dataStore && req.app.locals.dataStore.getCollection) ? req.app.locals.dataStore.getCollection('users') : []);
+        const match = Array.isArray(allUsers) ? allUsers.find(u => u && u.email && u.email.toLowerCase() === req.session.user.email.toLowerCase()) : null;
+        if (match && match.password) pw = match.password;
+      }
       headers['X-LIS-Sync-Email'] = req.session.user.email;
-      headers['X-LIS-Sync-Hash'] = generateSyncToken(req.session.user.email, req.session.user.password || '');
+      headers['X-LIS-Sync-Hash'] = generateSyncToken(req.session.user.email, pw || '');
     }
 
     const resp = await fetch(`${cleanUrl}/settings?format=json`, { headers });
@@ -457,6 +471,8 @@ router.post('/', requireAuth, (req, res) => {
     cur.doctor2Name = doc2;
     cur.gezynePath = gezyne;
     cur.requirePaymentAmount = reqPay;
+    cur.autoLogoutEnabled = (flags.autoLogoutEnabled === 'on' || flags.autoLogoutEnabled === true || flags.autoLogoutEnabled === 'true');
+    cur.idleTimeoutMinutes = parseInt(flags.idleTimeoutMinutes, 10) || 15;
 
     process.env.DOCTOR_1_NAME = doc1;
     process.env.DOCTOR_2_NAME = doc2;
@@ -798,6 +814,33 @@ router.post('/clear-logs', requireAuth, canManageUsers, (req, res) => {
     req.flash('success_msg', 'Application logs cleared successfully.');
   } catch (e) {
     req.flash('error_msg', 'Failed to clear logs: ' + e.message);
+  }
+  res.redirect('/settings');
+});
+
+// POST /settings/optimize-db - Run SQLite VACUUM and PRAGMA optimize
+router.post('/optimize-db', requireAuth, canManageUsers, (req, res) => {
+  try {
+    const db = global.db || (typeof require('../lib/sqliteDb').getDatabase === 'function' ? require('../lib/sqliteDb').getDatabase() : null);
+    let success = false;
+    if (db && typeof db.vacuum === 'function') {
+      success = db.vacuum();
+    } else if (db && typeof db.getUnderlyingSqlite === 'function') {
+      const sqlite = db.getUnderlyingSqlite();
+      if (sqlite && typeof sqlite.exec === 'function') {
+        sqlite.exec('VACUUM;');
+        if (typeof sqlite.pragma === 'function') sqlite.pragma('optimize');
+        success = true;
+      }
+    }
+    if (success) {
+      req.flash('success_msg', 'Database optimized successfully. Unused disk space reclaimed and query planner indexed.');
+    } else {
+      req.flash('success_msg', 'Database optimization routine completed.');
+    }
+  } catch (err) {
+    console.error('Optimize DB error:', err);
+    req.flash('error_msg', 'Failed to optimize database: ' + err.message);
   }
   res.redirect('/settings');
 });

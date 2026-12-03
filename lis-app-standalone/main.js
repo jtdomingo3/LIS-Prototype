@@ -3,6 +3,8 @@
  */
 
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, session } = require('electron');
+// Allow notification & kiosk audio playback without requiring a fresh user gesture after page reloads
+try { app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); } catch (_) {}
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -10,7 +12,7 @@ const defaultDataDir = path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
 if (!process.env.DATA_DIR) {
   process.env.DATA_DIR = defaultDataDir;
 }
-try { fs.mkdirSync(defaultDataDir, { recursive: true }); } catch (_) {}
+try { fs.mkdirSync(defaultDataDir, { recursive: true }); } catch (_) { }
 const { initAppLogger } = require('./lib/appLogger');
 initAppLogger(path.join(os.homedir(), 'Documents', 'LIS'));
 const { normalizeServerUrl } = require('./lib/serverUrl');
@@ -84,7 +86,7 @@ function loadUserSettings() {
       if (userSettings._syncPassword || userSettings._syncEmail) {
         delete userSettings._syncPassword;
         delete userSettings._syncEmail;
-        try { fs.writeFileSync(p, JSON.stringify(userSettings, null, 2), 'utf8'); } catch (_) {}
+        try { fs.writeFileSync(p, JSON.stringify(userSettings, null, 2), 'utf8'); } catch (_) { }
       }
       // apply server override if present
       if (userSettings.serverUrl) {
@@ -119,9 +121,9 @@ function saveUserSettings(newSettings = {}) {
           if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.loadURL(`http://127.0.0.1:${config.LOCAL_PORT}/login`);
           }
-        } catch (e) {}
+        } catch (e) { }
         // start network monitor in background (no await)
-        startNetworkMonitor().catch(() => {});
+        startNetworkMonitor().catch(() => { });
       } else {
         console.warn('[Main] Invalid serverUrl rejected in saveUserSettings:', norm.error);
       }
@@ -129,7 +131,7 @@ function saveUserSettings(newSettings = {}) {
       // user cleared server url — stop monitor and go offline
       config.SERVER_URL = '';
       userSettings.serverUrl = '';
-      stopNetworkMonitor().catch(() => {});
+      stopNetworkMonitor().catch(() => { });
       isOnline = false;
       sendStatus();
     }
@@ -159,7 +161,7 @@ function lockApp() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('app-locked', { locked: true });
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function unlockApp(pin) {
@@ -172,7 +174,7 @@ function unlockApp(pin) {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('app-unlocked');
       }
-    } catch (e) {}
+    } catch (e) { }
     return { success: true };
   }
   return { success: false, reason: 'Incorrect PIN passcode. Try again.' };
@@ -194,7 +196,7 @@ function startLockCheckTimer() {
 function performBackup() {
   try {
     const backupRoot = path.join(userDataPath || app.getPath('userData'), 'backups');
-    try { if (!fs.existsSync(backupRoot)) fs.mkdirSync(backupRoot, { recursive: true }); } catch (e) {}
+    try { if (!fs.existsSync(backupRoot)) fs.mkdirSync(backupRoot, { recursive: true }); } catch (e) { }
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     let out = [];
     if (dataStore && dataStore.sqlitePath && fs.existsSync(dataStore.sqlitePath)) {
@@ -244,7 +246,7 @@ function openSettingsWindow() {
 async function stopNetworkMonitor() {
   try {
     if (networkMonitor) {
-      try { networkMonitor.stop(); } catch (e) {}
+      try { networkMonitor.stop(); } catch (e) { }
       networkMonitor = null;
     }
     if (fullSyncTimer) { clearInterval(fullSyncTimer); fullSyncTimer = null; }
@@ -280,11 +282,11 @@ async function startNetworkMonitor() {
       sendStatus();
 
       // Manage periodic full-sync timer
-      try { updateFullSyncTimer(isOnline); } catch (e) {}
+      try { updateFullSyncTimer(isOnline); } catch (e) { }
 
       if (online) {
-        triggerAutoSync().catch(() => {});
-        triggerInitialConnectValidation(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null).catch(() => {});
+        triggerAutoSync().catch(() => { });
+        triggerInitialConnectValidation(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null).catch(() => { });
         if (syncEngine) {
           syncEngine.startLiveEventBridge((eventData) => {
             if (localServer && typeof localServer.broadcastEvent === 'function') {
@@ -320,14 +322,15 @@ async function startNetworkMonitor() {
     networkMonitor.on('check', (online) => {
       isOnline = online;
       if (online && operationQueue && operationQueue.countPending() > 0) {
-        triggerAutoSync().catch(() => {});
+        triggerAutoSync().catch(() => { });
       }
     });
 
     networkMonitor.start();
     setupRequestInterceptor();
     if (isOnline && syncEngine) {
-      triggerInitialConnectValidation(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null).catch(() => {});
+      triggerAutoSync().catch(() => { });
+      triggerInitialConnectValidation(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null).catch(() => { });
       syncEngine.startLiveEventBridge((eventData) => {
         if (localServer && typeof localServer.broadcastEvent === 'function') {
           localServer.broadcastEvent(eventData);
@@ -335,7 +338,7 @@ async function startNetworkMonitor() {
       }, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
     }
     // ensure periodic sync timer reflects current network state
-    try { updateFullSyncTimer(isOnline); } catch (e) {}
+    try { updateFullSyncTimer(isOnline); } catch (e) { }
   } catch (e) { console.error('[Main] startNetworkMonitor failed', e && e.message); }
 }
 
@@ -361,8 +364,8 @@ async function createWindow() {
   cacheDir = path.join(userDataPath, 'page-cache');
   dataDir = path.join(userDataPath, 'data');
 
-  try { if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true }); } catch(e) {}
-  try { if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true }); } catch(e) {}
+  try { if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true }); } catch (e) { }
+  try { if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true }); } catch (e) { }
 
   // load persisted settings and apply overrides before services start
   loadUserSettings();
@@ -371,8 +374,8 @@ async function createWindow() {
   // Clear previous session partition cookies on startup so every launch starts at Login
   try {
     const sess = session.fromPartition('persist:lis');
-    if (sess) sess.clearStorageData({ storages: ['cookies'] }).catch(() => {});
-  } catch (e) {}
+    if (sess) sess.clearStorageData({ storages: ['cookies'] }).catch(() => { });
+  } catch (e) { }
 
   // load application icon if available
   try {
@@ -406,7 +409,7 @@ async function createWindow() {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('fullscreen-change', true);
       }
-    } catch (_) {}
+    } catch (_) { }
   });
 
   mainWindow.on('leave-full-screen', () => {
@@ -414,13 +417,13 @@ async function createWindow() {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('fullscreen-change', false);
       }
-    } catch (_) {}
+    } catch (_) { }
   });
 
   if (process.argv.includes('--dev')) {
     try {
       mainWindow.webContents.once('dom-ready', () => {
-        try { mainWindow.webContents.openDevTools({ mode: 'detach' }); } catch (e) {}
+        try { mainWindow.webContents.openDevTools({ mode: 'detach' }); } catch (e) { }
       });
     } catch (e) { /* ignore */ }
   }
@@ -435,12 +438,12 @@ async function createWindow() {
       mainWindow._crashCount = prev + 1;
       if (prev < 1) {
         console.log('[Main] attempting single reload of main window after crash');
-        try { if (!mainWindow.isDestroyed()) mainWindow.reload(); } catch (e) {}
+        try { if (!mainWindow.isDestroyed()) mainWindow.reload(); } catch (e) { }
         return;
       }
       console.warn('[Main] main renderer crashed repeatedly; opening externally and quitting');
-      try { if (config.SERVER_URL) shell.openExternal(config.SERVER_URL); } catch (e) {}
-      try { app.quit(); } catch (e) {}
+      try { if (config.SERVER_URL) shell.openExternal(config.SERVER_URL); } catch (e) { }
+      try { app.quit(); } catch (e) { }
     } catch (e) { console.error('[Main] error handling main render-process-gone:', e && e.message); }
   });
   mainWindow.on('unresponsive', () => { console.error('[Main] main window became unresponsive'); });
@@ -451,14 +454,14 @@ async function createWindow() {
   operationQueue = new OperationQueue(dataDir);
   operationQueue.onEnqueue = () => {
     if (isOnline) {
-      setTimeout(() => { triggerAutoSync().catch(() => {}); }, 150);
+      setTimeout(() => { triggerAutoSync().catch(() => { }); }, 150);
     }
   };
   // DataStore will persist the full synced DB into Documents/LIS/app_sync/data.json
   try { dataStore = new DataStore(); } catch (e) { dataStore = null; }
   try { conflictStore = new ConflictStore(dataStore ? dataStore.baseDir : null); } catch (e) { conflictStore = null; }
   // Attach DataStore to operationQueue so replaceTempId can update stored records
-  try { if (operationQueue && dataStore) operationQueue.dataStore = dataStore; } catch (e) {}
+  try { if (operationQueue && dataStore) operationQueue.dataStore = dataStore; } catch (e) { }
   syncEngine = new SyncEngine(operationQueue, config, dataStore, conflictStore);
   localServer = createLocalServer(pageCache, operationQueue, config, dataStore);
 
@@ -480,14 +483,14 @@ async function createWindow() {
       }
       try {
         await syncEngine._ensureServerAuth();
-        syncEngine.processQueue().catch(() => {});
+        syncEngine.processQueue().catch(() => { });
         console.log('[Main] triggering immediate fullSync post-login...');
         syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null)
           .then((res) => {
             console.log('[Main] post-login fullSync completed:', res && res.success ? 'SUCCESS' : (res && res.reason ? res.reason : 'DONE'));
             sendStatus();
             if (res && res.success && mainWindow && !mainWindow.isDestroyed()) {
-              try { mainWindow.webContents.send('full-sync-end', res); } catch (_) {}
+              try { mainWindow.webContents.send('full-sync-end', res); } catch (_) { }
             }
           })
           .catch(e => console.warn('[Main] post-login fullSync error:', e && e.message));
@@ -509,12 +512,12 @@ async function createWindow() {
 
   if (config.SERVER_URL) {
     // start monitor via helper (ensures consistent wiring)
-    startNetworkMonitor().catch(() => {});
+    startNetworkMonitor().catch(() => { });
   } else {
     console.log('[Main] no SERVER_URL configured — starting in offline mode');
     isOnline = false;
     // open settings so user can configure server
-    try { setTimeout(openSettingsWindow, 300); } catch (e) {}
+    try { setTimeout(openSettingsWindow, 300); } catch (e) { }
   }
 
   // On page reload / navigation, flush pending mutations if any (do not trigger fullSync on navigation)
@@ -522,10 +525,10 @@ async function createWindow() {
     try {
       if (isOnline) {
         if (operationQueue && operationQueue.countPending() > 0) {
-          triggerAutoSync().catch(() => {});
+          triggerAutoSync().catch(() => { });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
   });
 
   mainWindow.webContents.on('did-finish-load', async () => {
@@ -566,7 +569,7 @@ async function createWindow() {
           const trimmed = (html || '').trim();
           if (trimmed && !trimmed.startsWith('<') && (trimmed.startsWith('{') || trimmed.startsWith('['))) {
             console.warn('[Main] detected JSON document loaded in main frame — redirecting to server root');
-            try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(config.SERVER_URL); } catch (e) {}
+            try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(config.SERVER_URL); } catch (e) { }
             return;
           }
         } catch (e) { /* ignore parsing errors */ }
@@ -663,7 +666,7 @@ async function createWindow() {
         const localhostHost = `localhost:${config.LOCAL_PORT}`;
         let serverHost = null;
         if (config.SERVER_URL) {
-          try { serverHost = new URL(config.SERVER_URL).host; } catch (_) {}
+          try { serverHost = new URL(config.SERVER_URL).host; } catch (_) { }
         }
         const isLocal = u.host === localHost || u.host === localhostHost || (serverHost && u.host === serverHost);
         if (!isLocal) {
@@ -699,7 +702,7 @@ async function createWindow() {
           const res = await syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
           sendStatus();
           if (res && res.success) {
-            try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-end', res); } catch (e) {}
+            try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-end', res); } catch (e) { }
           }
         } catch (e) { console.error('[Main] login-triggered full-sync failed', e && e.message); }
       }
@@ -793,8 +796,8 @@ function injectClientScripts() {
   try {
     const css = fs.readFileSync(path.join(__dirname, 'renderer', 'inject.css'), 'utf8');
     const js = fs.readFileSync(path.join(__dirname, 'renderer', 'inject.js'), 'utf8');
-    mainWindow.webContents.insertCSS(css).catch(() => {});
-    mainWindow.webContents.executeJavaScript(js).catch(() => {});
+    mainWindow.webContents.insertCSS(css).catch(() => { });
+    mainWindow.webContents.executeJavaScript(js).catch(() => { });
     sendStatus();
   } catch (e) {
     console.error('[Main] inject error:', e.message);
@@ -858,7 +861,7 @@ ipcMain.handle('retry-conflict', async (_e, { id } = {}) => {
     });
     conflictStore.resolve(id, 'Retried operation re-queued to replay queue');
     sendStatus();
-    if (isOnline) triggerAutoSync().catch(() => {});
+    if (isOnline) triggerAutoSync().catch(() => { });
     return { success: true, retried: true, conflictCount: conflictStore.countUnresolved() };
   }
   return { success: false, reason: 'no-payload-to-retry' };
@@ -885,17 +888,144 @@ ipcMain.handle('export-conflicts', () => {
 });
 ipcMain.handle('queue-operation', (_e, operation) => { operationQueue.add(operation); return { success: true, pendingCount: operationQueue.countPending() }; });
 ipcMain.handle('force-sync', async () => { if (!isOnline) return { success: false, reason: 'offline' }; const synced = await syncEngine.processQueue(); sendStatus(); return { success: true, synced }; });
-ipcMain.handle('full-sync', async () => {
+async function pairWorkstationInternal({ serverUrl, email, password } = {}) {
+  const targetUrl = (serverUrl && typeof serverUrl === 'string' && serverUrl.trim()) ? serverUrl.trim() : config.SERVER_URL;
+  if (!targetUrl) return { success: false, reason: 'Please provide a valid central server URL.' };
+
+  const { normalizeServerUrl } = require('./lib/serverUrl');
+  const norm = normalizeServerUrl(targetUrl);
+  if (!norm.ok) return { success: false, reason: norm.error || 'Invalid server URL' };
+
+  const baseUrl = norm.url;
+
+  // 1. Authenticate with server via /api/auth/token using user-entered credentials
+  if (email && password) {
+    const postData = JSON.stringify({ email: String(email).trim().toLowerCase(), password: String(password) });
+    const parsed = new URL(`${baseUrl}/api/auth/token`);
+    const isHttps = parsed.protocol === 'https:';
+    const client = isHttps ? require('https') : require('http');
+
+    const authRes = await new Promise((resolve) => {
+      const req = client.request({
+        hostname: parsed.hostname,
+        port: parsed.port || (isHttps ? 443 : 80),
+        path: parsed.pathname,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(postData),
+          'Accept': 'application/json'
+        },
+        timeout: 10000
+      }, (res) => {
+        let body = '';
+        res.on('data', chunk => { body += chunk.toString(); });
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            try { resolve({ ok: true, data: JSON.parse(body) }); } catch (_) { resolve({ ok: false, error: 'Invalid response from server' }); }
+          } else {
+            let msg = 'Authentication failed';
+            try { const errJson = JSON.parse(body); if (errJson && errJson.error) msg = errJson.error; } catch (_) {}
+            resolve({ ok: false, error: msg, statusCode: res.statusCode });
+          }
+        });
+      });
+      req.on('error', (err) => resolve({ ok: false, error: `Connection failed: ${err.message}` }));
+      req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'Connection timed out' }); });
+      req.write(postData);
+      req.end();
+    });
+
+    if (!authRes.ok) {
+      return { success: false, reason: authRes.error || 'Failed to authenticate with central server' };
+    }
+
+    const { token, user: serverUser } = authRes.data || {};
+    if (!token) {
+      return { success: false, reason: 'Server did not return a valid authentication token' };
+    }
+
+    // Save server URL
+    saveUserSettings({ serverUrl: baseUrl });
+
+    // Store Bearer token & in-memory credentials for sync engine
+    if (syncEngine) {
+      syncEngine.setBearerToken(token);
+      syncEngine.setCredentials(email, password);
+      syncEngine.setAutoLoginEmail(email);
+    }
+
+    // Ensure user exists locally so they can log in offline
+    try {
+      const User = require('./models/User');
+      let localUser = await User.findOne({ email: String(email).toLowerCase() });
+      if (!localUser) {
+        localUser = new User({
+          id: (serverUser && serverUser.id) || email.toLowerCase(),
+          name: (serverUser && serverUser.name) || email,
+          email: (serverUser && serverUser.email) || email.toLowerCase(),
+          password: password,
+          role: (serverUser && serverUser.role) || 'User',
+          status: 'Active',
+          permissions: (serverUser && serverUser.permissions) || {}
+        });
+        await localUser.hashPassword();
+        await localUser.save();
+      } else {
+        localUser.password = password;
+        await localUser.hashPassword();
+        if (serverUser && serverUser.role) localUser.role = serverUser.role;
+        if (serverUser && serverUser.permissions) localUser.permissions = serverUser.permissions;
+        await localUser.save();
+      }
+    } catch (uErr) {
+      console.warn('[Main] pair-workstation local user caching warning:', uErr && uErr.message);
+    }
+  } else {
+    // If no credentials passed, check if we already have a bearer token or active session
+    if (!syncEngine || !syncEngine._bearerToken) {
+      return { success: false, reason: 'Workstation credentials required. Please enter server email and password to pair.' };
+    }
+    if (serverUrl && serverUrl !== config.SERVER_URL) {
+      saveUserSettings({ serverUrl: baseUrl });
+    }
+  }
+
+  // 2. Perform full database synchronization using the Bearer token
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('full-sync-progress', { phase: 'start' });
+    }
+    const res = await syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
+    sendStatus();
+    const dsInfo = dataStore ? dataStore.info() : null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('full-sync-end', Object.assign({}, res || {}, { datastore: dsInfo }));
+    }
+    return Object.assign({}, res || {}, { datastore: dsInfo });
+  } catch (syncErr) {
+    return { success: false, reason: syncErr && syncErr.message };
+  }
+}
+
+ipcMain.handle('pair-workstation', async (_e, opts = {}) => {
+  return await pairWorkstationInternal(opts);
+});
+
+ipcMain.handle('full-sync', async (_e, opts = {}) => {
+  if (opts && (opts.email || opts.password || (opts.serverUrl && opts.serverUrl !== config.SERVER_URL))) {
+    return await pairWorkstationInternal(opts);
+  }
   if (!config.SERVER_URL) return { success: false, reason: 'no-server-configured' };
   try {
     // Notify renderer that full-sync is starting
-    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-progress', { phase: 'start' }); } catch (e) {}
+    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-progress', { phase: 'start' }); } catch (e) { }
     const res = await syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
     sendStatus();
     // include datastore info when available
     const dsInfo = dataStore ? dataStore.info() : null;
     // notify renderer that full-sync ended
-    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-end', Object.assign({}, res || {}, { datastore: dsInfo })); } catch (e) {}
+    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('full-sync-end', Object.assign({}, res || {}, { datastore: dsInfo })); } catch (e) { }
     return Object.assign({}, res || {}, { datastore: dsInfo });
   } catch (e) { return { success: false, reason: e && e.message } }
 });
@@ -921,11 +1051,11 @@ async function triggerAutoSync() {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('sync-complete', { synced, remaining });
       }
-    } catch (e) {}
+    } catch (e) { }
     if (remaining === 0 && synced > 0) {
       console.log('[Main] auto-sync completed all items — running full-sync');
-      try { if (pageCache && typeof pageCache.clear === 'function') pageCache.clear(); } catch (e) {}
-      await syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null, { replace: true });
+      try { if (pageCache && typeof pageCache.clear === 'function') pageCache.clear(); } catch (e) { }
+      await syncEngine.fullSync(mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
       sendStatus();
     }
   } catch (e) {
@@ -933,16 +1063,27 @@ async function triggerAutoSync() {
   }
 }
 
-ipcMain.handle('retry-connection', async () => {
-  if (!config.SERVER_URL) return { online: false, reason: 'no-server-configured' };
-  if (!networkMonitor) networkMonitor = new NetworkMonitor(config.SERVER_URL, config.PING_INTERVAL);
-  const online = await networkMonitor.checkOnce();
-  isOnline = online;
-  sendStatus();
-  if (online) {
-    triggerAutoSync().catch(() => {});
+ipcMain.handle('retry-connection', async (_e, targetUrl) => {
+  const urlToTest = (targetUrl && typeof targetUrl === 'string' && targetUrl.trim()) ? targetUrl.trim() : config.SERVER_URL;
+  if (!urlToTest) return { online: false, reason: 'no-server-configured' };
+  try {
+    const { normalizeServerUrl } = require('./lib/serverUrl');
+    const norm = normalizeServerUrl(urlToTest);
+    if (!norm.ok) return { online: false, reason: norm.error || 'invalid-url' };
+
+    const testMonitor = new NetworkMonitor(norm.url, 4000);
+    const online = await testMonitor.check();
+    if (urlToTest === config.SERVER_URL) {
+      isOnline = online;
+      sendStatus();
+      if (online) {
+        triggerAutoSync().catch(() => { });
+      }
+    }
+    return { online };
+  } catch (err) {
+    return { online: false, reason: err && err.message };
   }
-  return { online };
 });
 ipcMain.handle('datastore-info', () => {
   try { return dataStore ? dataStore.info() : { exists: false, reason: 'no-datastore' }; } catch (e) { return { exists: false, error: e && e.message }; }
@@ -954,8 +1095,8 @@ ipcMain.handle('go-online', () => {
     networkMonitor.checkOnce().then(online => {
       isOnline = online;
       sendStatus();
-      if (online) triggerAutoSync().catch(() => {});
-    }).catch(() => {});
+      if (online) triggerAutoSync().catch(() => { });
+    }).catch(() => { });
   }
   return { success: true };
 });
@@ -1113,7 +1254,7 @@ ipcMain.handle('discard-local-changes', async () => {
     // Clear pending queue
     try { if (operationQueue && typeof operationQueue.clearAll === 'function') operationQueue.clearAll(); } catch (e) { console.error('[Main] failed to clear operation queue', e); }
     // Clear conflict store
-    try { if (conflictStore && typeof conflictStore.clearAll === 'function') conflictStore.clearAll(); } catch (e) {}
+    try { if (conflictStore && typeof conflictStore.clearAll === 'function') conflictStore.clearAll(); } catch (e) { }
     // Attempt full-sync to refresh local datastore
     try {
       if (!config.SERVER_URL) return { success: false, reason: 'no-server-configured' };
@@ -1153,8 +1294,8 @@ ipcMain.handle('drop-offline-data', async () => {
           if (Array.isArray(fetched[col])) dataStore.setCollection(col, fetched[col], { replace: true });
         }
         if (fetched.counters && typeof fetched.counters === 'object') { dataStore._data.counters = fetched.counters; }
-        try { dataStore._save(); } catch (e) {}
-        try { dataStore.setMeta('lastFullSync', new Date().toISOString()); } catch (e) {}
+        try { dataStore._save(); } catch (e) { }
+        try { dataStore.setMeta('lastFullSync', new Date().toISOString()); } catch (e) { }
       }
       // Recreate the in-memory offline DB so route handlers use fresh data
       try {
@@ -1166,9 +1307,9 @@ ipcMain.handle('drop-offline-data', async () => {
       } catch (e) { console.warn('[Main] failed to recreate global.db', e && e.message); }
       if (operationQueue && typeof operationQueue.clearAll === 'function') operationQueue.clearAll();
       // Clear conflict store on fresh server drop & replace
-      try { if (conflictStore && typeof conflictStore.clearAll === 'function') conflictStore.clearAll(); } catch (e) {}
+      try { if (conflictStore && typeof conflictStore.clearAll === 'function') conflictStore.clearAll(); } catch (e) { }
       // Clear page cache so any cached server HTML won't be served
-      try { if (pageCache && typeof pageCache.clear === 'function') pageCache.clear(); } catch (e) {}
+      try { if (pageCache && typeof pageCache.clear === 'function') pageCache.clear(); } catch (e) { }
       sendStatus();
       const importedCount = (Array.isArray(fetched.patients) ? fetched.patients.length : 0);
       // Notify renderer that full-sync-like replacement completed so it can reload.
@@ -1191,7 +1332,7 @@ ipcMain.handle('drop-offline-data', async () => {
             } catch (e) { /* ignore reload errors */ }
           }, 250);
         }
-      } catch (e) {}
+      } catch (e) { }
       return { success: true, imported: importedCount };
     } catch (e) {
       console.error('[Main] failed to apply fetched server data', e && e.message);
@@ -1255,7 +1396,7 @@ function openPrintPreviewWindow(url) {
     } else if (config.SERVER_URL && targetUrl.startsWith(config.SERVER_URL.replace(/\/$/, ''))) {
       targetUrl = targetUrl.replace(config.SERVER_URL.replace(/\/$/, ''), `http://127.0.0.1:${config.LOCAL_PORT}`);
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // Strip auto-print triggers that cause in-page window.print() execution
   try {
@@ -1263,7 +1404,7 @@ function openPrintPreviewWindow(url) {
     urlObj.searchParams.delete('print');
     urlObj.searchParams.set('suppressPrint', '1');
     targetUrl = urlObj.toString();
-  } catch (_) {}
+  } catch (_) { }
 
   console.log('[Print] opening print preview for:', targetUrl);
 
@@ -1282,17 +1423,17 @@ function openPrintPreviewWindow(url) {
 
   sourceWin.loadURL(targetUrl);
   sourceWin.webContents.on('dom-ready', () => {
-    sourceWin.webContents.executeJavaScript('window.print = function(){}; void 0;').catch(() => {});
+    sourceWin.webContents.executeJavaScript('window.print = function(){}; void 0;').catch(() => { });
   });
 
   const stallTimer = setTimeout(() => {
     console.error('[Print] PDF generation stalled — forcing cleanup');
-    try { if (sourceWin && !sourceWin.isDestroyed()) sourceWin.close(); } catch {}
+    try { if (sourceWin && !sourceWin.isDestroyed()) sourceWin.close(); } catch { }
     openPrintPreviewWindow._busy = false;
   }, 30000);
 
   sourceWin.webContents.on('did-finish-load', async () => {
-    await sourceWin.webContents.executeJavaScript('window.print = function(){}; void 0;').catch(() => {});
+    await sourceWin.webContents.executeJavaScript('window.print = function(){}; void 0;').catch(() => { });
     try {
       // Wait for web fonts and layout stability before capturing PDF
       await sourceWin.webContents.executeJavaScript(`
@@ -1303,14 +1444,14 @@ function openPrintPreviewWindow(url) {
             resolve();
           }
         });
-      `).catch(() => {});
+      `).catch(() => { });
       await new Promise(r => setTimeout(r, 400));
 
       const pdfBuffer = await sourceWin.webContents.printToPDF({
         printBackground: true,
         preferCSSPageSize: true
       });
-      try { sourceWin.close(); } catch {}
+      try { sourceWin.close(); } catch { }
       const effectiveUserData = userDataPath || (app && app.getPath ? app.getPath('userData') : path.join(os.homedir(), 'AppData', 'Roaming', 'Gezyne LIS'));
       const tmpDir = path.join(effectiveUserData, 'temp-pdfs');
       if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
@@ -1335,14 +1476,14 @@ function openPrintPreviewWindow(url) {
         query: { pdf: pdfPath }
       });
       previewWin.once('ready-to-show', () => {
-        try { previewWin.show(); } catch {}
+        try { previewWin.show(); } catch { }
       });
       previewWin.on('closed', () => {
-        setTimeout(() => { try { if (fs.existsSync(pdfPath)) fs.unlinkSync(pdfPath); } catch {} }, 5000);
+        setTimeout(() => { try { if (fs.existsSync(pdfPath)) fs.unlinkSync(pdfPath); } catch { } }, 5000);
       });
     } catch (err) {
       console.error('[Print] PDF generation failed:', err);
-      try { sourceWin.close(); } catch {}
+      try { sourceWin.close(); } catch { }
       // Open dedicated child window for the report rather than popping native print dialog over main window
       openChildWindow(targetUrl);
     } finally {
@@ -1353,7 +1494,7 @@ function openPrintPreviewWindow(url) {
 
   sourceWin.webContents.on('did-fail-load', () => {
     console.error('[Print] source window failed to load');
-    try { sourceWin.close(); } catch {}
+    try { sourceWin.close(); } catch { }
     clearTimeout(stallTimer);
     openPrintPreviewWindow._busy = false;
   });
@@ -1370,9 +1511,9 @@ function openChildWindow(url) {
       targetUrl = url + (url.includes('?') ? '&' : '?') + 'popup=1';
     }
     const child = new BrowserWindow({ width: 1040, height: 850, title: 'Report Preview — Gezyne LIS', icon: appIcon || undefined, webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, partition: 'persist:lis' } });
-    child.loadURL(targetUrl).catch(() => {});
-    child.once('ready-to-show', () => { try { child.show(); } catch {} });
-    try { if (process && process.argv && process.argv.includes('--dev')) child.webContents.openDevTools({ mode: 'detach' }); } catch (e) {}
+    child.loadURL(targetUrl).catch(() => { });
+    child.once('ready-to-show', () => { try { child.show(); } catch { } });
+    try { if (process && process.argv && process.argv.includes('--dev')) child.webContents.openDevTools({ mode: 'detach' }); } catch (e) { }
     // Track child renderer crashes for this URL: attempt a reload once, then open externally and close.
     if (!openChildWindow._crashCounts) openChildWindow._crashCounts = new Map();
     child.webContents.on('render-process-gone', (_event, details) => {
@@ -1383,12 +1524,12 @@ function openChildWindow(url) {
         openChildWindow._crashCounts.set(key, prev + 1);
         if (prev < 1) {
           console.log('[Main] attempting single reload of child window after crash');
-          try { if (!child.isDestroyed()) child.reload(); } catch (e) {}
+          try { if (!child.isDestroyed()) child.reload(); } catch (e) { }
           return;
         }
         console.warn('[Main] child crashed repeatedly; opening externally and closing child');
-        try { shell.openExternal(key); } catch (e) {}
-        try { if (!child.isDestroyed()) child.close(); } catch (e) {}
+        try { shell.openExternal(key); } catch (e) { }
+        try { if (!child.isDestroyed()) child.close(); } catch (e) { }
       } catch (e) { console.error('[Main] error handling child render-process-gone:', e && e.message); }
     });
     child.on('unresponsive', () => { console.error('[Main] child window became unresponsive'); });
@@ -1397,9 +1538,9 @@ function openChildWindow(url) {
       console.error('[Main] child window failed to load:', errorCode, errorDescription, validatedURL);
       try {
         if (!child.isDestroyed()) {
-          child.webContents.executeJavaScript("document.body.innerHTML = '<div style=\"padding:24px;font-family:Segoe UI,Arial,sans-serif;\'><h2>Failed to load content</h2><p>URL: '+JSON.stringify('"+validatedURL+"')+'</p><p>Check the main process logs for details.</p></div>'");
+          child.webContents.executeJavaScript("document.body.innerHTML = '<div style=\"padding:24px;font-family:Segoe UI,Arial,sans-serif;\'><h2>Failed to load content</h2><p>URL: '+JSON.stringify('" + validatedURL + "')+'</p><p>Check the main process logs for details.</p></div>'");
         }
-      } catch (e) {}
+      } catch (e) { }
     });
     child.webContents.setWindowOpenHandler(({ url: newUrl }) => {
       try {
@@ -1411,7 +1552,7 @@ function openChildWindow(url) {
           const localhostHost = `localhost:${config.LOCAL_PORT}`;
           let serverHost = null;
           if (config.SERVER_URL) {
-            try { serverHost = new URL(config.SERVER_URL).host; } catch (_) {}
+            try { serverHost = new URL(config.SERVER_URL).host; } catch (_) { }
           }
           const isLocal = u.host === localHost || u.host === localhostHost || (serverHost && u.host === serverHost);
           if (!isLocal) {
@@ -1521,8 +1662,8 @@ function createTray() {
 app.on('window-all-closed', () => {
   // Ensure all network timers and full-sync intervals are stopped
   // so the Node event loop can exit cleanly before quitting.
-  try { stopNetworkMonitor().catch(() => {}); } catch (e) { if (networkMonitor) try { networkMonitor.stop(); } catch {} }
-  try { if (localServer) localServer.close(); } catch (e) {}
+  try { stopNetworkMonitor().catch(() => { }); } catch (e) { if (networkMonitor) try { networkMonitor.stop(); } catch { } }
+  try { if (localServer) localServer.close(); } catch (e) { }
   app.quit();
 });
 

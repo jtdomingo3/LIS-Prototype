@@ -11,6 +11,7 @@ const bwipjs = require('bwip-js');
 const sseEmitter = require('../lib/sseEmitter');
 const { body, validationResult } = require('express-validator');
 const xss = require('xss');
+const { toManilaDateString } = require('../lib/dateHelper');
 
 // Print logging helper
 const PRINT_LOG_PATH = pathMod.join(__dirname, '..', 'logs', 'print.log');
@@ -28,7 +29,7 @@ function appendPrintLog(entry) {
 router.get('/', requireAuth, canAccessPatient, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = 10;
+    const limit = parseInt(req.query.limit) || 25;
     const skip = (page - 1) * limit;
 
     const searchQuery = req.query.search || '';
@@ -81,13 +82,13 @@ router.get('/', requireAuth, canAccessPatient, async (req, res) => {
       allPatients = allPatients.filter(p => (p.company || '').toString().toLowerCase().includes(compLower));
     }
 
-    // Date filter (match createdAt date YYYY-MM-DD)
+    // Date filter (match createdAt date YYYY-MM-DD in Manila UTC+8)
     if (dateFilter) {
       const df = String(dateFilter);
       allPatients = allPatients.filter(p => {
         const dt = p.testDate || p.createdAt || p.dateOfBirth || null;
         try {
-          return dt ? new Date(dt).toISOString().slice(0,10) === df : false;
+          return dt ? toManilaDateString(dt) === df : false;
         } catch (e) { return false; }
       });
     }
@@ -347,8 +348,12 @@ router.post('/', requireAuth, canAccessPatient, [
         return false;
       }
     });
-    const seq = (patientsToday.length || 0) + 1;
-    const patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    let seq = (patientsToday.length || 0) + 1;
+    let patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    while (await Patient.findOne({ patientCode })) {
+      seq++;
+      patientCode = `GCL-${yyyy}${mm}${dayStr}-${String(seq).padStart(5, '0')}`;
+    }
 
     // Determine area mapping from selected tests using an explicit map
     function mapTestToArea(testLabel) {
@@ -426,8 +431,20 @@ router.post('/', requireAuth, canAccessPatient, [
       if (forSendOutSelected && !finalRequiredAreas.includes('Sendout')) finalRequiredAreas.push('Sendout');
     }
 
+    let patientDbId = req.body.id || req.body._id || undefined;
+    if (patientDbId) {
+      const existingPt = await Patient.findById(patientDbId);
+      if (existingPt) {
+        const clientMatches = (req.body.client_id && existingPt.client_id && existingPt.client_id === req.body.client_id);
+        const nameMatches = existingPt.firstName === safeFirstName && existingPt.lastName === safeLastName;
+        if (!clientMatches && !nameMatches) {
+          try { patientDbId = require('crypto').randomUUID(); } catch (e) { patientDbId = 'pat-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); }
+        }
+      }
+    }
+
     const patient = new Patient({
-      id: req.body.id || req.body._id || undefined,
+      id: patientDbId,
       patientId,
       patientCode,
       firstName: safeFirstName,
@@ -462,7 +479,7 @@ router.post('/', requireAuth, canAccessPatient, [
         const PhilhealthRecord = require('../models/PhilhealthRecord');
         const existingPh = await PhilhealthRecord.findOne({ patientId: patient.id });
         if (!existingPh) {
-          const recDate = patient.createdAt ? new Date(patient.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+          const recDate = toManilaDateString(patient.createdAt || new Date());
           const controlNo = PhilhealthRecord.getNextControlNo(recDate);
           const phRec = new PhilhealthRecord({
             controlNo,
@@ -496,7 +513,7 @@ router.post('/', requireAuth, canAccessPatient, [
         const HealthCardRecord = require('../models/HealthCardRecord');
         const existingHc = await HealthCardRecord.findOne({ patientId: patient.id });
         if (!existingHc) {
-          const recDate = patient.createdAt ? new Date(patient.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+          const recDate = toManilaDateString(patient.createdAt || new Date());
           const controlNo = HealthCardRecord.getNextControlNo(recDate);
           const hcRec = new HealthCardRecord({
             controlNo,
@@ -807,7 +824,7 @@ router.put('/:id', requireAuth, canAccessPatient, [
         const PhilhealthRecord = require('../models/PhilhealthRecord');
         let ph = await PhilhealthRecord.findOne({ patientId: patient.id });
         if (!ph) {
-          const recDate = patient.createdAt ? new Date(patient.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+          const recDate = toManilaDateString(patient.createdAt || new Date());
           ph = new PhilhealthRecord({
             controlNo: PhilhealthRecord.getNextControlNo(recDate),
             patientId: patient.id,
@@ -841,7 +858,7 @@ router.put('/:id', requireAuth, canAccessPatient, [
         const HealthCardRecord = require('../models/HealthCardRecord');
         let hc = await HealthCardRecord.findOne({ patientId: patient.id });
         if (!hc) {
-          const recDate = patient.createdAt ? new Date(patient.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+          const recDate = toManilaDateString(patient.createdAt || new Date());
           hc = new HealthCardRecord({
             controlNo: HealthCardRecord.getNextControlNo(recDate),
             patientId: patient.id,

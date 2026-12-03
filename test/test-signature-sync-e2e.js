@@ -88,6 +88,18 @@ async function testSyncAuth() {
     const expired = await postJson(port, { ...headers, 'X-LIS-Sync-Hash': `${expiredData}:${expiredHmac}` });
     assert(expired.statusCode === 401, 'Standalone auth middleware accepted expired HMAC token');
 
+    // Verify Bearer token authorization and clean validateSyncUser
+    const { generateToken, verifyToken } = require('../lis-fullstack/lib/tokenHelper');
+    const bearerToken = generateToken(user);
+    assert(bearerToken, 'generateToken must return a valid Bearer token');
+    const payload = verifyToken(bearerToken);
+    assert(payload && payload.email === user.email, 'verifyToken must verify the Bearer token payload');
+
+    const validUserToken = generateSyncToken(user.email, user.password);
+    assert(validateSyncUser(validUserToken, user.email, user), 'validateSyncUser must accept matching token for user');
+    assert(!validateSyncUser(validUserToken, 'wrong@lab.com', user), 'validateSyncUser must reject mismatched email');
+    assert(!validateSyncUser(validUserToken, user.email, { ...user, status: 'Inactive' }), 'validateSyncUser must reject inactive user');
+
     console.log('Sync authentication regression tests passed.');
   } finally {
     await new Promise(resolve => server.close(resolve));

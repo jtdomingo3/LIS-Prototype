@@ -9,7 +9,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 async function make() {
   const now = new Date().toISOString();
   // Pre-hashed default administrator credential (cost factor 12)
-  const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+  const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
 
   const admin = {
     id: uuidv4(),

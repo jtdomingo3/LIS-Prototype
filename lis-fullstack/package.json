@@ -1,12 +1,16 @@
 {
     "name": "laboratory-information-system",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "description": "Full-stack Laboratory Information System with Node.js, Express, MongoDB",
     "main": "server.js",
     "bin": "server.js",
     "scripts": {
         "start": "node server.js",
         "dev": "nodemon server.js",
+        "build:server": "node ../scripts/build-server-setup.js",
+        "dist:win": "node ../scripts/build-server-setup.js",
+        "build:gate": "node ../scripts/build-gate.js",
+        "verify:freshness": "node ../test/verify-build-freshness.test.js --target server",
         "build:exe": "pkg . --out-path dist",
         "prepare-dist-data": "node ./scripts/make-dist-data.js && node ./scripts/encrypt-installer-resources.js",
         "encrypt-dist-data": "node ./scripts/encrypt-installer-resources.js",
@@ -64,11 +68,25 @@
         "winston": "^3.19.0",
         "xss": "^1.0.15"
     },
+    "overrides": {
+        "axios": "^1.7.4",
+        "follow-redirects": "^1.15.6",
+        "minimist": "^1.2.8",
+        "tar": "^7.4.3",
+        "ws": "^8.17.1",
+        "micromatch": "^4.0.8",
+        "proxy-addr": "^2.0.8",
+        "qs": "^6.16.2",
+        "ip-address": "^10.7.6",
+        "cookie": "^0.7.2",
+        "basic-ftp": "^6.2.1",
+        "phin": "^3.7.1"
+    },
     "devDependencies": {
         "jimp": "^0.16.1",
         "nodemon": "^3.0.1",
         "pkg": "^5.8.0",
-        "png-to-ico": "^1.0.0",
+        "png-to-ico": "^3.0.2",
         "rcedit": "^1.1.1"
     },
     "pkg": {

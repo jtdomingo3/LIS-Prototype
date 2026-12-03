@@ -31,19 +31,15 @@ router.post('/login', async (req, res) => {
     let user = await User.findOne({ email: email.toLowerCase() });
     let isMatch = user ? await user.comparePassword(password) : false;
 
-    // If local match fails or user not found, verify credentials against live server
+    // Verify credentials against live server and acquire Bearer token whenever online
     let serverToken = null;
     let serverAuthNotice = null;
-    if (!isMatch) {
-      const config = req.app.locals.config || {};
-      if (config.SERVER_URL) {
-        try {
-          const { normalizeServerUrl } = require('../lib/serverUrl');
-          const norm = normalizeServerUrl(config.SERVER_URL);
-          if (!norm.ok || !norm.url) {
-            req.flash('error_msg', 'Central server URL is invalid. Please check Settings.');
-            return res.redirect('/');
-          }
+    const config = req.app.locals.config || {};
+    if (config.SERVER_URL) {
+      try {
+        const { normalizeServerUrl } = require('../lib/serverUrl');
+        const norm = normalizeServerUrl(config.SERVER_URL);
+        if (norm.ok && norm.url) {
           const base = norm.url;
           const tokenUrl = base + '/api/auth/token';
           const parsed = new URL(tokenUrl);
@@ -113,12 +109,25 @@ router.post('/login', async (req, res) => {
               await user.save();
             }
             isMatch = true;
-            console.log('[auth] verified and synchronized user from central server:', email);
+            console.log('[auth] verified and synchronized user from central server (Bearer token acquired):', email);
+
+            // Persist token to disk for sync engine
+            try {
+              const fs = require('fs');
+              const path = require('path');
+              const os = require('os');
+              const syncDir = path.join(os.homedir(), 'Documents', 'LIS', 'app-sync');
+              if (!fs.existsSync(syncDir)) fs.mkdirSync(syncDir, { recursive: true });
+              fs.writeFileSync(path.join(syncDir, '.sync_token'), serverToken, 'utf8');
+            } catch (_) {}
           }
-        } catch (authErr) {
-          console.warn('[auth] server login verification error:', authErr && authErr.message);
-          serverAuthNotice = authErr && authErr.message;
+        } else if (!norm.ok && !isMatch) {
+          req.flash('error_msg', 'Central server URL is invalid. Please check Settings.');
+          return res.redirect('/');
         }
+      } catch (authErr) {
+        console.warn('[auth] server login verification error:', authErr && authErr.message);
+        serverAuthNotice = authErr && authErr.message;
       }
     }
 
@@ -153,8 +162,8 @@ router.post('/login', async (req, res) => {
     sessionUserObj.permissions = user.permissions || {};
     // Ensure signature key exists so views can rely on it
     sessionUserObj.signature = sessionUserObj.signature || null;
-    // Retain the hashed password for sync operations to the master server
-    sessionUserObj.password = user.password || null;
+    // Omit sensitive credentials: do not store hashed password in session
+    delete sessionUserObj.password;
     req.session.user = sessionUserObj;
 
     // Bridge user credentials to sync engine for live server synchronization
@@ -244,5 +253,25 @@ if (process.env.NODE_ENV === 'development') {
     }
   });
 }
+
+// GET /api/auth/ping - Touch/extend active session and verify auth state
+router.get('/api/auth/ping', (req, res) => {
+  if (req.session && req.session.user) {
+    if (typeof req.session.touch === 'function') {
+      req.session.touch();
+    }
+    return res.json({
+      success: true,
+      authenticated: true,
+      user: {
+        id: req.session.user.id || req.session.user._id,
+        email: req.session.user.email,
+        name: req.session.user.name,
+        role: req.session.user.role
+      }
+    });
+  }
+  return res.status(401).json({ success: false, authenticated: false, error: 'Session expired or not authenticated' });
+});
 
 module.exports = router;

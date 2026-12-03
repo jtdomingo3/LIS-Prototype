@@ -92,8 +92,8 @@ router.post('/login', [
     sessionUserObj.permissions = user.permissions || {};
     // Ensure signature key exists so views can rely on it
     sessionUserObj.signature = sessionUserObj.signature || null;
-    // Retain the hashed password for sync operations
-    sessionUserObj.password = user.password || null;
+    // Omit sensitive credentials: do not store hashed password in session
+    delete sessionUserObj.password;
     req.session.user = sessionUserObj;
 
     const { getUserHomeRoute } = require('../middleware/auth');
@@ -238,6 +238,26 @@ router.post('/api/auth/verify', (req, res) => {
   } catch (error) {
     return res.status(500).json({ valid: false, error: 'Verification failed' });
   }
+});
+
+// GET /api/auth/ping - Touch/extend active session and verify auth state
+router.get('/api/auth/ping', (req, res) => {
+  if (req.session && req.session.user) {
+    if (typeof req.session.touch === 'function') {
+      req.session.touch();
+    }
+    return res.json({
+      success: true,
+      authenticated: true,
+      user: {
+        id: req.session.user.id || req.session.user._id,
+        email: req.session.user.email,
+        name: req.session.user.name,
+        role: req.session.user.role
+      }
+    });
+  }
+  return res.status(401).json({ success: false, authenticated: false, error: 'Session expired or not authenticated' });
 });
 
 module.exports = router;

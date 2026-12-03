@@ -88,7 +88,7 @@
       <% const sigPath = user.signature ? ('/assets/signature/' + user.signature) : null; %>
       <div style="width: 100%; height: 80px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6px; margin-bottom: 10px;">
         <% if (sigPath) { %>
-          <img src="<%= sigPath %>" alt="signature" style="max-height: 68px; max-width: 100%; object-fit: contain;" onerror="this.onerror=null; this.parentElement.innerHTML='<span style=\'font-size:0.8em;color:#94a3b8;\'>Signature file not found on disk</span>';" />
+          <img src="<%= sigPath %>" alt="signature" style="max-height: 68px; max-width: 100%; object-fit: contain;" onerror="this.onerror=null; this.style.display='none'; this.parentElement.textContent='Signature file not found on disk';" />
         <% } else { %>
           <span style="font-size: 0.8em; color: #94a3b8;">No digital signature uploaded</span>
         <% } %>
@@ -103,7 +103,7 @@
   <!-- Permissions List -->
   <div style="margin-top: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;">
     <div style="font-weight: 700; font-size: 0.9em; color: #1e293b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
-      <i class="fa fa-user-shield" style="color: #6366f1;"></i> Module Access Privileges
+      <i class="fa fa-user-shield" style="color: #059669;"></i> Module Access Privileges
     </div>
 
     <% 

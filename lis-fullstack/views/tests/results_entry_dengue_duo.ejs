@@ -25,23 +25,23 @@
     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 22px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); max-width: 600px; margin-bottom: 20px;">
       <div style="font-weight: 700; font-size: 1em; color: #0f172a; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
         <span style="display: flex; align-items: center; gap: 8px;">
-          <i class="fa fa-virus" style="color: #6366f1;"></i> Dengue Duo Rapid Antigen & Antibody
+          <i class="fa fa-virus" style="color: #059669;"></i> Dengue Duo Rapid Antigen & Antibody
         </span>
         <span style="font-size: 0.75em; color: #64748b; font-weight: 500;">Immunochromatography</span>
       </div>
 
-      <!-- NS1 (Placeholder in Dengue Duo, no result value) -->
-      <div class="result-input-row" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f1f5f9; gap: 14px;">
+      <!-- NS1 Antigen -->
+      <div class="result-input-row" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 14px;">
         <div style="min-width: 140px; flex: 1;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="margin: 0; font-weight: 600; font-size: 0.92em; color: #475569;">NS1</label>
-            <span style="font-size: 0.7em; padding: 2px 8px; border-radius: 4px; background: #f1f5f9; color: #64748b; font-weight: 600; text-transform: uppercase;">Placeholder</span>
-          </div>
-          <div style="font-size: 0.74em; color: #94a3b8;">No value required &mdash; placeholder in Dengue Duo</div>
+          <label style="margin: 0; font-weight: 600; font-size: 0.92em; color: #1e293b;">Dengue NS1 Ag</label>
+          <div style="font-size: 0.74em; color: #64748b;">Early Detection / Viral Antigen</div>
         </div>
-        <div style="width: 180px; flex-shrink: 0; text-align: center;">
-          <span style="display: inline-block; width: 100%; height: 38px; line-height: 36px; border-radius: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; color: #94a3b8; font-size: 0.88em; font-weight: 600;">&mdash; (No Value) &mdash;</span>
-          <input type="hidden" name="ns1" value="">
+        <div style="width: 180px; flex-shrink: 0;">
+          <select name="ns1" required style="width: 100%; height: 38px; padding: 6px 12px; font-size: 0.92em; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 600;">
+            <option value="">-- Select --</option>
+            <option value="Negative" <%= test.results && (test.results.ns1 === 'Negative' || test.results.ns1 === 'Non-Reactive') ? 'selected' : '' %>>Negative</option>
+            <option value="Positive" <%= test.results && (test.results.ns1 === 'Positive' || test.results.ns1 === 'Reactive') ? 'selected' : '' %>>Positive</option>
+          </select>
         </div>
       </div>
 

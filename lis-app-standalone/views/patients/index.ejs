@@ -142,13 +142,13 @@
             if (isFemale) genderBadgeStyle = 'background:#fdf2f8; color:#be185d; border:1px solid #fbcfe8;';
             else if (isMale) genderBadgeStyle = 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;';
           %>
-            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+            <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;">
               <td style="padding:14px; font-weight:700; color:#0f172a; white-space:nowrap;">
                 <code class="tabular-nums" style="background:#f1f5f9; padding:4px 8px; border-radius:6px; font-size:0.88rem; color:#059669; border:1px solid #e2e8f0;"><%= patientIdDisplay %></code>
               </td>
               <td style="padding:14px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; <%= isFemale ? 'background:#fce7f3; color:#db2777;' : 'background:#e0e7ff; color:#4338ca;' %> font-weight:700; font-size:0.85em; flex-shrink:0;"><%= initials %></span>
+                  <span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; <%= isFemale ? 'background:#fce7f3; color:#db2777;' : 'background:#e0f2fe; color:#0369a1;' %> font-weight:700; font-size:0.85em; flex-shrink:0;"><%= initials %></span>
                   <div>
                     <strong style="color:#0f172a; display:block; font-size:0.95em;"><%= fullName %></strong>
                     <% if (patient.patientId && patient.patientId !== patientIdDisplay) { %>
@@ -177,28 +177,31 @@
                 <% } %>
               </td>
               <td style="padding:14px; white-space:nowrap;">
-                <div>
-                  <% if (patient.philhealthConsent) { %>
+                <% const hasPhilhealth = Boolean(patient.philhealthConsent); %>
+                <% const hasHealthCard = Boolean(patient.healthInsuranceConsent || patient.healthInsuranceProvider); %>
+                <% if (hasPhilhealth) { %>
+                  <div>
                     <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:12px; font-size:0.78em; font-weight:700; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;" title="PhilHealth: <%= patient.philhealthId || 'Verified' %>">
                       <i class="fas fa-shield-alt" style="color:#10b981;"></i> PhilHealth
                     </span>
-                  <% } else { %>
-                    <span style="display:inline-block; padding:2px 6px; border-radius:10px; font-size:0.75em; font-weight:600; background:#f1f5f9; color:#94a3b8;">Self-Pay</span>
-                  <% } %>
-                </div>
-                <% if (patient.healthInsuranceConsent) { %>
-                  <div style="margin-top:4px;">
-                    <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:12px; font-size:0.78em; font-weight:700; background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe;" title="<%= patient.healthInsuranceProvider || 'Health Card' %>: <%= patient.healthInsuranceId || 'Member' %>">
-                      <i class="fas fa-id-card" style="color:#8b5cf6;"></i> <%= patient.healthInsuranceProvider || 'Health Card' %>
+                  </div>
+                <% } %>
+                <% if (hasHealthCard) { %>
+                  <div style="<%= hasPhilhealth ? 'margin-top:4px;' : '' %>">
+                    <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:12px; font-size:0.78em; font-weight:700; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;" title="<%= patient.healthInsuranceProvider || 'Health Card' %>: <%= patient.healthInsuranceId || 'Member' %>">
+                      <i class="fas fa-id-card" style="color:#0284c7;"></i> <%= patient.healthInsuranceProvider || 'Health Card' %>
                     </span>
                   </div>
+                <% } %>
+                <% if (!hasPhilhealth && !hasHealthCard) { %>
+                  <span style="display:inline-block; padding:2px 6px; border-radius:10px; font-size:0.75em; font-weight:600; background:#f1f5f9; color:#94a3b8;">Self-Pay</span>
                 <% } %>
               </td>
               <td class="action-buttons" style="padding:14px; text-align:right; white-space:nowrap;">
                 <% if (patient.hasTests) { %>
                   <a href="/patients/<%= patient.id %>" class="button btn-small btn-primary" style="padding:6px 12px; font-size:0.82em; font-weight:600;"><i class="fas fa-eye"></i> View</a>
                 <% } else if (patient.healthInsuranceConsent) { %>
-                  <a href="/healthcard?search=<%= encodeURIComponent(patient.patientCode || patient.lastName) %>" class="button btn-small btn-primary" style="padding:6px 12px; font-size:0.82em; font-weight:600; background:#6366f1; border-color:#4f46e5;" title="Approve LOA and assign authorized procedures in Health Card panel"><i class="fas fa-id-card"></i> Approve LOA</a>
+                  <a href="/healthcard?search=<%= encodeURIComponent(patient.patientCode || patient.lastName) %>" class="button btn-small btn-primary" style="padding:6px 12px; font-size:0.82em; font-weight:600; background:#0284c7; border-color:#0369a1;" title="Approve LOA and assign authorized procedures in Health Card panel"><i class="fas fa-id-card"></i> Approve LOA</a>
                 <% } else if (patient.philhealthConsent) { %>
                   <a href="/philhealth?search=<%= encodeURIComponent(patient.patientCode || patient.lastName) %>" class="button btn-small btn-primary" style="padding:6px 12px; font-size:0.82em; font-weight:600; background:#059669;" title="Assign PhilHealth procedures in PhilHealth panel"><i class="fas fa-shield-alt"></i> PhilHealth</a>
                 <% } else { %>

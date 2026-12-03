@@ -10,6 +10,7 @@ const path = require('path');
 const multer = require('multer');
 const os = require('os');
 const packageHelper = require('../lib/packageHelper');
+const { toManilaDateString } = require('../lib/dateHelper');
 
 // multer for handling multipart/form-data file uploads in memory
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -434,7 +435,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
 router.get('/', requireAuth, canAccessPatient, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = 10;
+    const limit = parseInt(req.query.limit) || 25;
     const skip = (page - 1) * limit;
 
     const searchQuery = req.query.search || '';
@@ -534,12 +535,12 @@ router.get('/', requireAuth, canAccessPatient, async (req, res) => {
       }
     }
 
-    // Date filter (match testDate or createdAt YYYY-MM-DD)
+    // Date filter (match testDate or createdAt YYYY-MM-DD in Manila UTC+8)
     if (dateFilter) {
       const df = String(dateFilter);
       allTests = allTests.filter(t => {
         const dt = t.testDate || t.createdAt || null;
-        try { return dt ? new Date(dt).toISOString().slice(0,10) === df : false; } catch (e) { return false; }
+        try { return dt ? toManilaDateString(dt) === df : false; } catch (e) { return false; }
       });
     }
 
@@ -605,8 +606,10 @@ router.post('/packages/save', requireAuth, (req, res) => {
       return res.status(403).json({ success: false, error: 'Unauthorized to manage test packages' });
     }
     const pkg = packageHelper.savePackage(req.body);
+    console.log('[packages] Saved test package:', pkg && pkg.name, pkg && pkg.id);
     res.json({ success: true, package: pkg });
   } catch (err) {
+    console.error('[packages] Save package error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -618,8 +621,10 @@ router.post('/packages/:id/delete', requireAuth, (req, res) => {
       return res.status(403).json({ success: false, error: 'Unauthorized to delete test packages' });
     }
     const ok = packageHelper.deletePackage(req.params.id);
+    console.log('[packages] Deleted test package:', req.params.id, ok);
     res.json({ success: ok });
   } catch (err) {
+    console.error('[packages] Delete package error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -716,6 +721,7 @@ router.get('/new', requireAuth, canAccessPatient, async (req, res) => {
       templates,
       testPackages: packageHelper.getPackages(false),
       canManagePackages: packageHelper.canUserManagePackages(req.session.user),
+      csrfToken: (res.locals && res.locals.csrfToken) || (req.csrfToken ? req.csrfToken() : ''),
       returnTo
     });
   } catch (error) {
@@ -861,6 +867,15 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       }
     };
 
+    // Helper: get next guaranteed unique testId that does not exist in SQLite
+    const getNextUniqueTestId = async (prefix) => {
+      let tid = getNextTestId(prefix);
+      while (await Test.findOne({ testId: tid })) {
+        tid = getNextTestId(prefix);
+      }
+      return tid;
+    };
+
     const createdTests = [];
 
     // Helper to detect doctor-only requested item
@@ -937,7 +952,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
         const prefix = getPrefixForLabel(inferredType);
         const payload = {
           id: item.id || undefined,
-          testId: item.testId || getNextTestId(prefix),
+          testId: item.testId || (await getNextUniqueTestId(prefix)),
           patient: item.patient || patient,
           testType: inferredType,
           testDate: item.testDate || (new Date()).toISOString(),
@@ -955,7 +970,32 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
           awaitingOnly: item.awaitingOnly !== undefined ? item.awaitingOnly : awaitingOnly,
           client_id: item.client_id || item.id || undefined
         };
-        const existing = payload.id ? await Test.findById(payload.id) : (payload.testId ? await Test.findOne({ testId: payload.testId }) : null);
+
+        // Non-destructive conflict resolution:
+        // 1. Check if a test already exists by primary ID
+        let existing = payload.id ? await Test.findById(payload.id) : null;
+        if (existing) {
+          // If existing test belongs to a different patient or has mismatched client_id, payload.id is an ID collision!
+          const samePatient = String(existing.patient) === String(payload.patient);
+          const sameClient = (payload.client_id && existing.client_id && existing.client_id === payload.client_id);
+          if (!samePatient && !sameClient) {
+            payload.id = require('crypto').randomUUID();
+            existing = null;
+          }
+        }
+
+        // 2. Check if payload.testId conflicts with an existing test on the server
+        if (payload.testId) {
+          const conflictTest = await Test.findOne({ testId: payload.testId });
+          if (conflictTest) {
+            // If conflictTest is NOT the same test record we are updating (different ID or different patient)
+            if (!existing || existing.id !== conflictTest.id || String(conflictTest.patient) !== String(payload.patient)) {
+              // Collision detected! Automatically assign the next available unique testId
+              payload.testId = await getNextUniqueTestId(prefix);
+            }
+          }
+        }
+
         if (existing) {
           Object.assign(existing, payload);
           await existing.save();
@@ -979,7 +1019,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const bloodItems = copyRequested.filter(isBloodChem);
       if (bloodItems.length > 1) {
         const prefix = getPrefixForLabel('Blood Chemistry');
-        const tid = getNextTestId(prefix);
+        const tid = await getNextUniqueTestId(prefix);
         const payload = {
           testId: tid,
           patient,
@@ -1005,7 +1045,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       // Create individual tests for remaining requested items
       for (const rt of copyRequested) {
         const prefix = getPrefixForLabel(rt.label || rt.key || 'T');
-        const tid = getNextTestId(prefix);
+        const tid = await getNextUniqueTestId(prefix);
         const payload = {
           testId: tid,
           patient,
@@ -1045,7 +1085,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const forSendOutSingle = req.body && (req.body.forSendOut === '1' || req.body.forSendOut === 'on' || req.body.forSendOut === 'true');
       let prefix = getPrefixForLabel(testType || 'T');
       if (forSendOutSingle) prefix = 'SO';
-      const tid = getNextTestId(prefix);
+      const tid = await getNextUniqueTestId(prefix);
       const payload = {
         testId: tid,
         patient,
@@ -1107,7 +1147,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
     } catch (e) { console.warn('SSE emit failed', e); }
 
     // If this request is from the standalone sync engine, return JSON with created ids + client_id
-    if (req.headers['x-lis-sync-email'] || req.headers['x-lis-sync-hash']) {
+    if (req.headers['x-lis-sync-email'] || req.headers['x-lis-sync-hash'] || req.headers['x-lis-sync-replay']) {
       const created = createdTests.map(ct => ({ id: ct.id, testId: ct.testId || null, client_id: ct.client_id || null }));
       return res.json(created);
     }

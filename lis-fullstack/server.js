@@ -50,7 +50,7 @@ const PORT = process.env.PORT || 3000;
 // Default host/IP for the server. Override with the HOST env var if needed.
 // Default to listening on all interfaces so the server is reachable from other devices on the network.
 // If you prefer localhost-only, set HOST=127.0.0.1 before starting.
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.BIND_IP || process.env.HOST || '0.0.0.0';
 // data files live in a directory determined by dataPath.getDataDir();
 const { initAppLogger } = require('./lib/appLogger');
 const DATA_DIR = require('./lib/dataPath').getDataDir();
@@ -138,16 +138,17 @@ async function processMaintenanceFlags() {
   const restoreAdminFlag = path.join(DATA_DIR, '.restore-admin');
   if (fs.existsSync(restoreAdminFlag)) {
     try {
-      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
+      const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
       let existing = [];
       try { existing = db.getUsers(); if (!Array.isArray(existing)) existing = []; } catch (e) { existing = []; }
-      let admin = existing.find(u => u.email === 'admin@lab.com');
+      let admin = existing.find(u => u.email === defaultAdminEmail || u.email === 'admin@lab.com');
       if (!admin) {
         const { v4: uuidv4 } = require('uuid');
         admin = {
           id: uuidv4(),
           name: 'Admin User',
-          email: 'admin@lab.com',
+          email: defaultAdminEmail,
           password: hash,
           role: 'Admin',
           status: 'Active',
@@ -178,7 +179,7 @@ async function processMaintenanceFlags() {
       db.saveUsers(existing);
       if (typeof db.checkpoint === 'function') db.checkpoint();
       try { fs.writeFileSync(USERS_FILE, JSON.stringify(existing, null, 2), 'utf8'); } catch (_) {}
-      console.log('[server] Maintenance: Restored default admin user (admin@lab.com)');
+      console.log(`[server] Maintenance: Restored default admin user (${defaultAdminEmail})`);
       try { fs.unlinkSync(restoreAdminFlag); } catch (_) {}
     } catch (e) {
       console.error('[server] Maintenance error restoring admin user:', e);
@@ -201,12 +202,13 @@ async function processMaintenanceFlags() {
       db.write(initialData);
 
       // Re-seed default admin user
-      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+      const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
+      const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
       const { v4: uuidv4 } = require('uuid');
       const defaultAdmin = {
         id: uuidv4(),
         name: 'Admin User',
-        email: 'admin@lab.com',
+        email: defaultAdminEmail,
         password: hash,
         role: 'Admin',
         status: 'Active',
@@ -329,13 +331,14 @@ async function processMaintenanceFlags() {
   try {
     const existingUsers = typeof db.getUsers === 'function' ? db.getUsers() : [];
     if (existingUsers.length === 0) {
+      const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
       const { v4: uuidv4 } = require('uuid');
       const defaultAdmin = {
         id: uuidv4(),
         name: 'Admin User',
-        email: 'admin@lab.com',
+        email: defaultAdminEmail,
         // Pre-hashed default administrator credential (cost factor 12)
-        password: process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G',
+        password: process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi',
         role: 'Admin',
         status: 'Active',
         permissions: {},
@@ -346,10 +349,26 @@ async function processMaintenanceFlags() {
       if (typeof db.checkpoint === 'function') {
         db.checkpoint();
       }
-      console.log('[server] Seeded default admin user (admin@lab.com) into empty SQLite database');
+      console.log(`[server] Seeded default admin user (${defaultAdminEmail}) into empty SQLite database`);
     }
   } catch (e) {
     console.error('[server] Failed to seed default admin user:', e);
+  }
+
+  // Automatic disk hygiene at startup (prunes stale backups >60d, orphaned .tmp, oversized logs)
+  try {
+    const { runDiskHygiene } = require('./lib/diskCleaner');
+    const hygieneResult = runDiskHygiene({ dataDir: DATA_DIR });
+    console.log(`[server] Disk hygiene completed: ${hygieneResult.backupsPruned || 0} old backups pruned, ${hygieneResult.staleCleaned || 0} temp files cleaned, freed ${((hygieneResult.totalBytesFreed || 0) / (1024 * 1024)).toFixed(2)} MB`);
+    
+    // Schedule periodic hygiene every 24 hours
+    setInterval(() => {
+      try {
+        runDiskHygiene({ dataDir: DATA_DIR });
+      } catch (_) {}
+    }, 24 * 60 * 60 * 1000).unref();
+  } catch (e) {
+    console.warn('[server] Non-fatal disk hygiene warning:', e.message);
   }
 })();
 
@@ -476,7 +495,7 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   crossOriginOpenerPolicy: false,
   originAgentCluster: false,
-  hsts: false
+  hsts: process.env.NODE_ENV === 'production' && process.env.USE_HTTPS === '1' ? { maxAge: 31536000, includeSubDomains: true } : false
 }));
 
 // Global Rate Limiter for all other endpoints
@@ -498,6 +517,12 @@ const authLimiter = rateLimit({
 });
 app.use('/login', authLimiter);
 app.use('/api/auth/token', authLimiter);
+app.use((req, res, next) => {
+  if (req.method === 'POST' && (req.path === '/' || req.path === '/login')) {
+    return authLimiter(req, res, next);
+  }
+  next();
+});
 
 // Rate limiter for sensitive diagnostic and export endpoints
 const sensitiveLimiter = rateLimit({
@@ -587,6 +612,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/api/') || 
     req.path.startsWith('/chatbot/api/') || 
     req.path.startsWith('/export/') || 
+    req.path === '/reports/print-multiple' || 
+    req.path.startsWith('/tests/packages/') ||
     extractBearerToken(req) || 
     req.headers['x-lis-sync-replay'] || 
     req.headers['x-lis-sync-hash'] ||
@@ -599,7 +626,11 @@ app.use((req, res, next) => {
     if (err) {
       if (err.code === 'EBADCSRFTOKEN') {
         console.warn(`[csrf] EBADCSRFTOKEN caught on ${req.method} ${req.originalUrl}`);
-        const isApi = req.xhr || (req.headers && req.headers.accept && req.headers.accept.includes('application/json'));
+        const isApi = req.xhr || 
+                      (req.headers && req.headers.accept && req.headers.accept.includes('application/json')) || 
+                      (req.is && req.is('json')) || 
+                      req.path.startsWith('/tests/packages/') || 
+                      (req.originalUrl && req.originalUrl.includes('/packages/'));
         if (isApi) {
           return res.status(403).json({ error: 'Form security token invalid or session expired. Please refresh the page.' });
         }
@@ -612,7 +643,8 @@ app.use((req, res, next) => {
         if (referer && !referer.includes('?_method=')) {
           return res.redirect(referer);
         }
-        return res.redirect('/users/profile');
+        const fallback = req.path.startsWith('/reports') ? '/reports' : (req.path.startsWith('/patients') ? '/patients' : (req.path.startsWith('/tests') ? '/tests' : '/dashboard'));
+        return res.redirect(fallback);
       }
       return next(err);
     }
@@ -722,6 +754,8 @@ app.use((req, res, next) => {
     if (global.db && typeof global.db.getSettings === 'function') currentSettings = global.db.getSettings() || {};
     else if (global.db && typeof global.db.read === 'function') currentSettings = (global.db.read() || {}).settings || {};
   } catch (_) {}
+  res.locals.autoLogoutEnabled = Boolean(currentSettings && currentSettings.autoLogoutEnabled);
+  res.locals.idleTimeoutMinutes = parseInt(currentSettings && currentSettings.idleTimeoutMinutes, 10) || 15;
   res.locals.sseConfig = currentSettings.sseConfig || app.locals.sseConfig || {
     enabled: true,
     autoRefreshByDefault: false,
@@ -1131,6 +1165,28 @@ app.post('/api/internal/maintenance/execute', async (req, res) => {
   }
 });
 
+// GET /api/system/version – returns verified system build provenance & version
+app.get('/api/system/version', (req, res) => {
+  const metadataPath = path.join(__dirname, 'build-metadata.json');
+  let meta = {};
+  if (fs.existsSync(metadataPath)) {
+    try { meta = JSON.parse(fs.readFileSync(metadataPath, 'utf8')); } catch (_) {}
+  }
+  const pkgPath = path.join(__dirname, 'package.json');
+  const pkgVersion = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version : '3.1.0';
+
+  res.json({
+    ok: true,
+    name: 'Gezyne LIS Server',
+    version: meta.version || pkgVersion,
+    gitCommit: meta.gitCommit || 'dev',
+    gitBranch: meta.gitBranch || 'dev',
+    buildTimestamp: meta.buildTimestamp || null,
+    builderUser: meta.builderUser || 'Gezyne-Jamir Software Tech',
+    publisher: 'Gezyne-Jamir Software Tech'
+  });
+});
+
 // ---- Secure restore endpoints (accessible on fresh installs or by authenticated managers) ----
 const bcryptRestore = require('bcryptjs');
 const { v4: uuidRestore } = require('uuid');
@@ -1150,15 +1206,16 @@ app.post('/api/restore/users', async (req, res) => {
       }
     }
 
-    let admin = existing.find(u => u.email === 'admin@lab.com');
+    const defaultAdminEmail = process.env.ADMIN_EMAIL || process.env.DEFAULT_ADMIN_EMAIL || 'admin@lab.com';
+    let admin = existing.find(u => u.email === defaultAdminEmail || u.email === 'admin@lab.com');
     // Pre-hashed default administrator credential (cost factor 12)
-    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$KAbxinqnQy.V2flRS4EwIOc645LcBaMWzZNWD.IghCzovgIimC.9G';
+    const hash = process.env.ADMIN_INITIAL_PASSWORD_HASH || '$2a$12$A6JAV7YbAEMgbvOjRU0BbOCcRl4LcUM59G1aP7MchmmLLHMionndi';
 
     if (!admin) {
       admin = {
         id: uuidRestore(),
         name: 'Admin User',
-        email: 'admin@lab.com',
+        email: defaultAdminEmail,
         password: hash,
         role: 'Admin',
         licenseNumber: null,
@@ -1223,51 +1280,72 @@ app.post('/api/restore/data', (req, res) => {
   }
 });
 
-// Export endpoint for full-sync (requires authenticated session, Bearer token, or verified sync credentials)
+// Export endpoint for full-sync (requires management session, Bearer token, or verified sync credentials)
 app.get('/export/data.json', (req, res) => {
   try {
-    let authorized = !!(req.session && req.session.user) || (process.env.ALLOW_PUBLIC_DATA_EXPORT === '1');
+    let authorized = false;
+    let isSyncClient = false;
 
-    // 1. Bearer Token Auth
+    // 1. Hash-based sync token from standalone desktop app
+    const syncEmail = req.headers['x-lis-sync-email'];
+    const syncHash  = req.headers['x-lis-sync-hash'];
+    if (syncEmail && syncHash) {
+      try {
+        const allUsers = db.getUsers();
+        const matchUser = allUsers.find(u => u.email && u.email.toLowerCase() === syncEmail.toLowerCase());
+        if (matchUser && validateSyncUser(syncHash, syncEmail, matchUser)) {
+          authorized = true;
+          isSyncClient = true;
+          console.log('[export] hash-based auth accepted for sync client:', syncEmail);
+        }
+      } catch (e) { /* ignore auth check errors */ }
+    }
+
+    // 2. Bearer Token Auth (Desktop app or API sync)
     if (!authorized) {
       const token = extractBearerToken(req);
       if (token && verifyToken(token)) {
         authorized = true;
+        isSyncClient = true;
       }
     }
 
-    // 2. Hash-based sync token from standalone desktop app
-    if (!authorized) {
-      const syncEmail = req.headers['x-lis-sync-email'];
-      const syncHash  = req.headers['x-lis-sync-hash'];
-      if (syncEmail && syncHash) {
-        try {
-          const allUsers = db.getUsers();
-          const matchUser = allUsers.find(u => u.email && u.email.toLowerCase() === syncEmail.toLowerCase());
-          if (matchUser && validateSyncUser(syncHash, syncEmail, matchUser)) {
-            authorized = true;
-            console.log('[export] hash-based auth accepted for', syncEmail);
-          }
-        } catch (e) { /* ignore auth check errors */ }
+    // 3. Authenticated session check: restrict to management roles or explicit export flag
+    if (!authorized && req.session && req.session.user) {
+      const userRole = req.session.user.role;
+      const managementRoles = new Set(['Admin', 'Manager', 'Owner']);
+      const perms = req.session.user.permissions || {};
+      if (managementRoles.has(userRole) || perms.dashboard || perms.users) {
+        authorized = true;
       }
+    }
+
+    if (!authorized && process.env.ALLOW_PUBLIC_DATA_EXPORT === '1') {
+      authorized = true;
     }
 
     if (!authorized) return res.status(401).json({ success: false, error: 'Authentication required' });
     const data = db.read();
     const allUsers = db.getUsers();
 
-    data.users = allUsers.map(u => ({
-      id: u.id || u.email,
-      name: u.name || u.email,
-      email: u.email,
-      password: u.password,  // bcrypt hash — needed for offline auth
-      role: u.role || '',
-      status: u.status || 'Active',
-      permissions: u.permissions || {},
-      licenseNumber: u.licenseNumber || null,
-      signature: u.signature || null,
-      autoSignature: u.autoSignature || { enabled: false, until: null },
-    }));
+    data.users = allUsers.map(u => {
+      const userObj = {
+        id: u.id || u.email,
+        name: u.name || u.email,
+        email: u.email,
+        role: u.role || '',
+        status: u.status || 'Active',
+        permissions: u.permissions || {},
+        licenseNumber: u.licenseNumber || null,
+        signature: u.signature || null,
+        autoSignature: u.autoSignature || { enabled: false, until: null },
+      };
+      // Password hashes are strictly restricted to authenticated sync engine clients for offline support
+      if (isSyncClient && u.password) {
+        userObj.password = u.password;
+      }
+      return userObj;
+    });
 
     data.inventory = typeof db.getInventory === 'function' ? db.getInventory() : [];
     data.inventory_batches = typeof db.getAllInventoryBatches === 'function' ? db.getAllInventoryBatches() : [];
@@ -1365,7 +1443,11 @@ app.post('/api/signatures/sync', express.json({ limit: '15mb' }), express.urlenc
 
 // Fullscreen persistent shell
 app.get('/shell', (req, res) => {
-  const targetUrl = req.query.url || '/dashboard';
+  let targetUrl = req.query.url || '/dashboard';
+  // Security validation: only allow internal relative paths to prevent SSRF and open iframe phishing
+  if (typeof targetUrl !== 'string' || !targetUrl.startsWith('/') || targetUrl.startsWith('//') || targetUrl.includes('\\') || targetUrl.includes('\r') || targetUrl.includes('\n')) {
+    targetUrl = '/dashboard';
+  }
   res.send(`<!DOCTYPE html>
 <html lang="en" style="margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000;">
 <head>
@@ -1524,6 +1606,14 @@ app.get('/data.json', (req, res) => {
   if (!allow) return res.status(404).send('Not found');
   try {
     const data = db.read();
+    // Strip user password credentials from public snapshot
+    if (data.users && Array.isArray(data.users)) {
+      data.users = data.users.map(u => {
+        const safeU = { ...u };
+        delete safeU.password;
+        return safeU;
+      });
+    }
     data.inventory = typeof db.getInventory === 'function' ? db.getInventory() : [];
     data.inventory_batches = typeof db.getAllInventoryBatches === 'function' ? db.getAllInventoryBatches() : [];
     data.inventory_transactions = typeof db.getInventoryTransactions === 'function' ? db.getInventoryTransactions() : [];

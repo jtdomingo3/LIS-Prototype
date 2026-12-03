@@ -10,6 +10,7 @@ const path = require('path');
 const multer = require('multer');
 const os = require('os');
 const packageHelper = require('../lib/packageHelper');
+const { toManilaDateString } = require('../lib/dateHelper');
 
 // multer for handling multipart/form-data file uploads in memory
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -77,7 +78,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
           req.app.locals.settings = req.app.locals.settings || {};
           req.app.locals.settings.gezynePath = gezynePath;
         }
-      } catch (e) {}
+      } catch (e) { }
       gezynePath = gezynePath || (process.env.GEZYNE_PATH || path.resolve(__dirname, '..', '..', 'new-gezyne'));
     }
     console.log('[analyzer] using gezynePath value', gezynePath);
@@ -148,24 +149,24 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
     const isNameMatch = (analyzerFirstName, lisFirstName, lisLastName) => {
       if (!analyzerFirstName) return false;
       if (!lisFirstName && !lisLastName) return false;
-      
+
       const normalized = String(analyzerFirstName).toLowerCase().trim();
       const first = lisFirstName ? String(lisFirstName).toLowerCase().trim() : '';
       const last = lisLastName ? String(lisLastName).toLowerCase().trim() : '';
-      
+
       // Check if it matches "LASTNAME, FIRSTNAME" format
       if (last && first) {
         const expected1 = `${last}, ${first}`; // "felicia, romeo"
         const expected2 = `${last},${first}`;  // "felicia,romeo" (no space)
         if (normalized === expected1 || normalized === expected2) return true;
       }
-      
+
       // Check if it matches "FIRSTNAME LASTNAME" format
       if (first && last) {
         const expected3 = `${first} ${last}`; // "romeo felicia"
         if (normalized === expected3) return true;
       }
-      
+
       // Check if both name parts appear in the field (partial match for minor typos)
       // But require BOTH parts to be present, not just one
       if (first && last) {
@@ -181,16 +182,16 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
           if (distance < 20) return true;
         }
       }
-      
+
       return false;
     };
-    
-    console.log('[analyzer] patient object', patient ? {firstName: patient.firstName, lastName: patient.lastName, fullName: patient.fullName} : null);
+
+    console.log('[analyzer] patient object', patient ? { firstName: patient.firstName, lastName: patient.lastName, fullName: patient.fullName } : null);
 
     const patientTables = tables.filter(t => /^PATIENT/i.test(t));
     console.log('[analyzer] patient tables found:', patientTables.length, 'recent ones:', patientTables.filter(t => t.includes('2025') || t.includes('2026')));
     const matchingPatients = [];
-    
+
     // Determine date range for filtering: use test date if available, otherwise use current date
     let targetDate = test && test.testDate ? new Date(test.testDate) : new Date();
     const dateBefore = new Date(targetDate);
@@ -198,7 +199,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
     const dateAfter = new Date(targetDate);
     dateAfter.setDate(dateAfter.getDate() + 2); // 2 days after
     console.log('[analyzer] filtering by date range:', dateBefore.toISOString().slice(0, 10), 'to', dateAfter.toISOString().slice(0, 10));
-    
+
     // Determine which months to check based on date range
     const monthsToCheck = new Set();
     const cursorDate = new Date(dateBefore);
@@ -208,19 +209,19 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
       cursorDate.setMonth(cursorDate.getMonth() + 1);
     }
     console.log('[analyzer] checking patient tables:', Array.from(monthsToCheck));
-    
+
     for (const t of patientTables) {
       try {
         // Only process tables in our date range OR check for name matches
         const isInDateRange = monthsToCheck.has(t);
-        
+
         const table = reader.getTable(t);
         const rows = table.getData({ start: 0, length: 500 });
         let matchCount = 0;
-        
+
         for (const r of rows) {
           let shouldInclude = false;
-          
+
           // Check date range if this table is in the target months
           if (isInDateRange && r.COLLECT_DATE) {
             try {
@@ -228,20 +229,20 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
               if (collectDate >= dateBefore && collectDate <= dateAfter) {
                 shouldInclude = true;
               }
-            } catch (e) {}
+            } catch (e) { }
           }
-          
+
           // Also check for strict name matches (only if we have patient name)
           if (!shouldInclude && patient && (patient.firstName || patient.lastName)) {
             shouldInclude = isNameMatch(r.FIRST_NAME, patient.firstName, patient.lastName);
           }
-          
+
           if (shouldInclude) {
             matchingPatients.push({ table: t, row: r });
             matchCount++;
           }
         }
-        
+
         if (matchCount > 0) {
           console.log(`[analyzer] ${t}: ${matchCount} matches${isInDateRange ? ' (date range)' : ' (name match)'} out of ${rows.length} rows`);
           console.log(`[analyzer] ${t}: ${matchCount} matches${isInDateRange ? ' (date range)' : ' (name match)'} out of ${rows.length} rows`);
@@ -278,7 +279,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
         const table = reader.getTable(t);
         const rows = table.getData({ start: 0, length: 1000 });
         for (const r of rows) checkRows.push(Object.assign({ __table: t }, r));
-      } catch (e) {}
+      } catch (e) { }
     }
 
     console.log('[analyzer] raw checkRows count', checkRows.length);
@@ -322,7 +323,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
         const val = (r.RESULT || r.Result || r.result || null);
         if (!code) continue;
         if (!latestByItem[code]) latestByItem[code] = { value: val, row: r };
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Map to form names
@@ -355,7 +356,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
         const hdl = parseFloat(mapped.hdl);
         if (!isNaN(tc) && !isNaN(hdl)) {
           const lcalc = Math.round((tc - hdl - (tg / 5.0)) * 100) / 100;
-          if (( !mapped.ldl || mapped.ldl === '' ) || String(mapped.ldl) !== String(lcalc)) {
+          if ((!mapped.ldl || mapped.ldl === '') || String(mapped.ldl) !== String(lcalc)) {
             mapped.ldl = String(lcalc);
             derived.push('LDL');
           }
@@ -385,7 +386,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
     if (filteredRows.length > 0) {
       console.log('[analyzer] sample filtered row object', filteredRows[0]);
       // list all unique ITEM codes present
-      const codes = new Set(filteredRows.map(r => (r.ITEM||r.Item||r.item||'').toString().toUpperCase()));
+      const codes = new Set(filteredRows.map(r => (r.ITEM || r.Item || r.item || '').toString().toUpperCase()));
       console.log('[analyzer] unique ITEM codes', Array.from(codes).sort());
     }
     // map
@@ -411,17 +412,17 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
         PATIENT_ID: pid ? String(pid) : null
       };
     });
-    
+
     // Only send patients that are actually referenced in the rows we're sending
     const rowPatientIds = new Set(rowsToSend.map(r => r.PATIENT_ID).filter(Boolean));
-    const relevantPatients = matchingPatients.filter(mp => 
+    const relevantPatients = matchingPatients.filter(mp =>
       mp.row && mp.row.ID && rowPatientIds.has(String(mp.row.ID))
     );
     console.log('[analyzer] sending patients count:', relevantPatients.length, 'of', matchingPatients.length, 'matched');
     if (relevantPatients.length > 0) {
       console.log('[analyzer] sending patient sample:', relevantPatients[0]);
     }
-    
+
     res.json({ patients: relevantPatients, checkCount: checkRows.length, mapped, rows: rowsToSend });
   } catch (err) {
     console.error('Analyzer capture error', err);
@@ -434,7 +435,7 @@ router.get('/:id/analyzer/capture', requireAuth, async (req, res) => {
 router.get('/', requireAuth, canAccessPatient, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = 10;
+    const limit = parseInt(req.query.limit) || 25;
     const skip = (page - 1) * limit;
 
     const searchQuery = req.query.search || '';
@@ -442,21 +443,21 @@ router.get('/', requireAuth, canAccessPatient, async (req, res) => {
     const typeFilter = req.query.testType || '';
     const dateFilter = req.query.date || '';
 
-  // Get all tests and patients
-  let allTests = await Test.find({});
-  const allPatients = await Patient.find({});
+    // Get all tests and patients
+    let allTests = await Test.find({});
+    const allPatients = await Patient.find({});
 
-  // Compute system-wide diagnostic test stats
-  const systemStats = { total: 0, completed: 0, inProgress: 0, queue: 0 };
-  if (Array.isArray(allTests)) {
-    systemStats.total = allTests.length;
-    allTests.forEach(t => {
-      const s = String(t.status || '').toLowerCase();
-      if (s === 'completed' || s === 'released' || s === 'checked') systemStats.completed++;
-      else if (s === 'in progress') systemStats.inProgress++;
-      else systemStats.queue++;
-    });
-  }
+    // Compute system-wide diagnostic test stats
+    const systemStats = { total: 0, completed: 0, inProgress: 0, queue: 0 };
+    if (Array.isArray(allTests)) {
+      systemStats.total = allTests.length;
+      allTests.forEach(t => {
+        const s = String(t.status || '').toLowerCase();
+        if (s === 'completed' || s === 'released' || s === 'checked') systemStats.completed++;
+        else if (s === 'in progress') systemStats.inProgress++;
+        else systemStats.queue++;
+      });
+    }
 
     // Available test types for filter dropdown
     // Collapse blood-chemistry variants (including BUN/Creat and common synonyms)
@@ -485,11 +486,11 @@ router.get('/', requireAuth, canAccessPatient, async (req, res) => {
         const tId = (test.testId || '').toString().toLowerCase();
         const tType = (test.testType || '').toString().toLowerCase();
         return tId.includes(searchLower) ||
-               tType.includes(searchLower) ||
-               fn.includes(searchLower) ||
-               reversed.includes(searchLower) ||
-               commaName.includes(searchLower) ||
-               pCode.includes(searchLower);
+          tType.includes(searchLower) ||
+          fn.includes(searchLower) ||
+          reversed.includes(searchLower) ||
+          commaName.includes(searchLower) ||
+          pCode.includes(searchLower);
       });
     }
 
@@ -534,12 +535,12 @@ router.get('/', requireAuth, canAccessPatient, async (req, res) => {
       }
     }
 
-    // Date filter (match testDate or createdAt YYYY-MM-DD)
+    // Date filter (match testDate or createdAt YYYY-MM-DD in Manila UTC+8)
     if (dateFilter) {
       const df = String(dateFilter);
       allTests = allTests.filter(t => {
         const dt = t.testDate || t.createdAt || null;
-        try { return dt ? new Date(dt).toISOString().slice(0,10) === df : false; } catch (e) { return false; }
+        try { return dt ? toManilaDateString(dt) === df : false; } catch (e) { return false; }
       });
     }
 
@@ -605,8 +606,10 @@ router.post('/packages/save', requireAuth, (req, res) => {
       return res.status(403).json({ success: false, error: 'Unauthorized to manage test packages' });
     }
     const pkg = packageHelper.savePackage(req.body);
+    console.log('[packages] Saved test package:', pkg && pkg.name, pkg && pkg.id);
     res.json({ success: true, package: pkg });
   } catch (err) {
+    console.error('[packages] Save package error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -618,8 +621,10 @@ router.post('/packages/:id/delete', requireAuth, (req, res) => {
       return res.status(403).json({ success: false, error: 'Unauthorized to delete test packages' });
     }
     const ok = packageHelper.deletePackage(req.params.id);
+    console.log('[packages] Deleted test package:', req.params.id, ok);
     res.json({ success: ok });
   } catch (err) {
+    console.error('[packages] Delete package error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -627,66 +632,66 @@ router.post('/packages/:id/delete', requireAuth, (req, res) => {
 // GET /tests/new - New test form
 router.get('/new', requireAuth, canAccessPatient, async (req, res) => {
   try {
-  let patients = await Patient.find({});
-  // debug: ensure we have an array
-  // sort patients by lastName ascending
-  if (Array.isArray(patients)) patients.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
-  // load templates for test types
-  const Template = require('../models/Template');
-  let templates = await Template.find({ isActive: true });
-  // append static result templates (views/reports/results)
+    let patients = await Patient.find({});
+    // debug: ensure we have an array
+    // sort patients by lastName ascending
+    if (Array.isArray(patients)) patients.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
+    // load templates for test types
+    const Template = require('../models/Template');
+    let templates = await Template.find({ isActive: true });
+    // append static result templates (views/reports/results)
     try {
-    const resultsDir = path.join(__dirname, '..', 'views', 'reports', 'results');
-    const allowed = [
-      'fecalysis.ejs',
-      'esr.ejs',
-      'fecal-occult-blood.ejs',
-      'urinalysis.ejs',
-      'ct-bt.ejs',
-      'blood-typing.ejs',
-      'pregnancy-test.ejs',
-      'dengue-duo.ejs',
-      'thyroid-panel.ejs',
-      'blood-chemistry.ejs',
-      'pt-aptt.ejs',
-      'xray.ejs',
-      'ecg.ejs',
-      'hematology.ejs',
-      'serology.ejs',
-      'echocardiography-2d.ejs',
-      'drugtest.ejs'
-    ];
-    const files = fs.readdirSync(resultsDir).filter(f => allowed.includes(f));
-    const staticTemplates = files.map(f => {
-      if (f === 'drugtest.ejs') return { name: 'Drug Test', testType: 'drugtest' };
-      if (f === 'blood-chemistry-bun-crea.ejs') {
-        return { name: 'Blood Chemistry - BUN/Crea', testType: 'BUN/Creat' };
-      }
-      if (f === 'blood-chemistry-sgpt-sgot.ejs') {
-        return { name: 'Blood Chemistry - SGPT/SGOT', testType: 'Blood Chemistry - SGPT/SGOT' };
-      }
-      if (f === 'echocardiography-2d.ejs') {
-        return { name: 'Echocardiography - 2D', testType: 'echocardiography-2d' };
-      }
-      if (f === 'xray.ejs') {
-        return { name: 'X-ray', testType: 'X-ray' };
-      }
-      const name = f.replace('.ejs', '').replace(/-/g, ' ');
-      return { name: name.charAt(0).toUpperCase() + name.slice(1), testType: f.replace('.ejs','') };
-    });
-    staticTemplates.push({ name: 'Ultrasound', testType: 'Ultrasound' });
-    templates = templates.concat(staticTemplates);
-    // Deduplicate templates by normalized testType/name
-    const seenTypes = new Set();
-    templates = (templates || []).filter(t => {
-      const k = String(t.testType || t.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
-      if (!k || seenTypes.has(k)) return false;
-      seenTypes.add(k);
-      return true;
-    });
-  } catch (e) {
-    // ignore static templates on error
-  }
+      const resultsDir = path.join(__dirname, '..', 'views', 'reports', 'results');
+      const allowed = [
+        'fecalysis.ejs',
+        'esr.ejs',
+        'fecal-occult-blood.ejs',
+        'urinalysis.ejs',
+        'ct-bt.ejs',
+        'blood-typing.ejs',
+        'pregnancy-test.ejs',
+        'dengue-duo.ejs',
+        'thyroid-panel.ejs',
+        'blood-chemistry.ejs',
+        'pt-aptt.ejs',
+        'xray.ejs',
+        'ecg.ejs',
+        'hematology.ejs',
+        'serology.ejs',
+        'echocardiography-2d.ejs',
+        'drugtest.ejs'
+      ];
+      const files = fs.readdirSync(resultsDir).filter(f => allowed.includes(f));
+      const staticTemplates = files.map(f => {
+        if (f === 'drugtest.ejs') return { name: 'Drug Test', testType: 'drugtest' };
+        if (f === 'blood-chemistry-bun-crea.ejs') {
+          return { name: 'Blood Chemistry - BUN/Crea', testType: 'BUN/Creat' };
+        }
+        if (f === 'blood-chemistry-sgpt-sgot.ejs') {
+          return { name: 'Blood Chemistry - SGPT/SGOT', testType: 'Blood Chemistry - SGPT/SGOT' };
+        }
+        if (f === 'echocardiography-2d.ejs') {
+          return { name: 'Echocardiography - 2D', testType: 'echocardiography-2d' };
+        }
+        if (f === 'xray.ejs') {
+          return { name: 'X-ray', testType: 'X-ray' };
+        }
+        const name = f.replace('.ejs', '').replace(/-/g, ' ');
+        return { name: name.charAt(0).toUpperCase() + name.slice(1), testType: f.replace('.ejs', '') };
+      });
+      staticTemplates.push({ name: 'Ultrasound', testType: 'Ultrasound' });
+      templates = templates.concat(staticTemplates);
+      // Deduplicate templates by normalized testType/name
+      const seenTypes = new Set();
+      templates = (templates || []).filter(t => {
+        const k = String(t.testType || t.name || '').toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+        if (!k || seenTypes.has(k)) return false;
+        seenTypes.add(k);
+        return true;
+      });
+    } catch (e) {
+      // ignore static templates on error
+    }
 
     const test = {};
     test.patient = req.query.patient || '';
@@ -703,7 +708,7 @@ router.get('/new', requireAuth, canAccessPatient, async (req, res) => {
         if (refUrl.pathname !== '/tests/new') {
           returnTo = refUrl.pathname + (refUrl.search || '');
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     if (!returnTo && req.query.patient) {
       returnTo = `/patients/${req.query.patient}`;
@@ -716,6 +721,7 @@ router.get('/new', requireAuth, canAccessPatient, async (req, res) => {
       templates,
       testPackages: packageHelper.getPackages(false),
       canManagePackages: packageHelper.canUserManagePackages(req.session.user),
+      csrfToken: (res.locals && res.locals.csrfToken) || (req.csrfToken ? req.csrfToken() : ''),
       returnTo
     });
   } catch (error) {
@@ -751,9 +757,9 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const mappedAreas = new Set();
       for (const t of selectedTests) {
         const raw = String(t || '');
-        const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+        const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
         const amtRaw = req.body['amount_' + slug];
-        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g,'')) : 0;
+        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g, '')) : 0;
         const remark = req.body['remark_' + slug] || '';
         const qtyRaw = parseInt(req.body['qty_' + slug] || req.body['qty_' + slug.replace(/_/g, '')] || '1', 10);
         const qty = Math.max(1, Math.min(isNaN(qtyRaw) ? 1 : qtyRaw, 10));
@@ -772,7 +778,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const exists = requestedTestsDetailed.some(r => String(r.label || r.key || '').toLowerCase() === 'for send out');
       if (!exists) {
         const amtRaw = req.body['amount_sendout'];
-        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g,'')) : 0;
+        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g, '')) : 0;
         const remark = req.body['remark_sendout'] || '';
         // use internal normalized area name 'Sendout' (do not expose as separate kiosk tile)
         requestedTestsDetailed.push({ key: 'For Send Out', label: 'For Send Out', amount: isNaN(amt) ? 0 : amt, lab: 'external', area: 'Sendout', remarks: remark });
@@ -795,7 +801,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
           if (!exists) requestedTestsDetailed.push({ key: normalized, label: normalized, amount: 0, lab: 'clinical', area: 'Doctor', remarks: '' });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Validate required fields: require patient and either a single testType, selectedTests,
     // or a doctor/sendout selection (these are allowed to create tests without a testType)
@@ -861,6 +867,15 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       }
     };
 
+    // Helper: get next guaranteed unique testId that does not exist in SQLite
+    const getNextUniqueTestId = async (prefix) => {
+      let tid = getNextTestId(prefix);
+      while (await Test.findOne({ testId: tid })) {
+        tid = getNextTestId(prefix);
+      }
+      return tid;
+    };
+
     const createdTests = [];
 
     // Helper to detect doctor-only requested item
@@ -869,7 +884,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
         const lab = String(rt.lab || '').toLowerCase();
         const label = String(rt.label || rt.key || '').toLowerCase();
         if (lab === 'doctor' || label.includes('doctor')) return true;
-      } catch (e) {}
+      } catch (e) { }
       return false;
     };
 
@@ -886,7 +901,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
           if (s.includes((DOCTOR_1_NAME || '').toLowerCase()) || s.includes('lorenzo')) return doctorArea(DOCTOR_1_NAME);
           if (s.includes((DOCTOR_2_NAME || '').toLowerCase()) || s.includes('arcilla')) return doctorArea(DOCTOR_2_NAME);
         }
-      } catch (e) {}
+      } catch (e) { }
       return null;
     };
 
@@ -910,9 +925,9 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
     let incomingList = null;
     if (req.body) {
       if (typeof req.body.createdTests === 'string') {
-        try { incomingList = JSON.parse(req.body.createdTests); } catch (_) {}
+        try { incomingList = JSON.parse(req.body.createdTests); } catch (_) { }
       } else if (typeof req.body.tests === 'string') {
-        try { incomingList = JSON.parse(req.body.tests); } catch (_) {}
+        try { incomingList = JSON.parse(req.body.tests); } catch (_) { }
       } else if (Array.isArray(req.body.createdTests)) {
         incomingList = req.body.createdTests;
       } else if (Array.isArray(req.body.tests)) {
@@ -937,7 +952,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
         const prefix = getPrefixForLabel(inferredType);
         const payload = {
           id: item.id || undefined,
-          testId: item.testId || getNextTestId(prefix),
+          testId: item.testId || (await getNextUniqueTestId(prefix)),
           patient: item.patient || patient,
           testType: inferredType,
           testDate: item.testDate || (new Date()).toISOString(),
@@ -955,7 +970,32 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
           awaitingOnly: item.awaitingOnly !== undefined ? item.awaitingOnly : awaitingOnly,
           client_id: item.client_id || item.id || undefined
         };
-        const existing = payload.id ? await Test.findById(payload.id) : (payload.testId ? await Test.findOne({ testId: payload.testId }) : null);
+
+        // Non-destructive conflict resolution:
+        // 1. Check if a test already exists by primary ID
+        let existing = payload.id ? await Test.findById(payload.id) : null;
+        if (existing) {
+          // If existing test belongs to a different patient or has mismatched client_id, payload.id is an ID collision!
+          const samePatient = String(existing.patient) === String(payload.patient);
+          const sameClient = (payload.client_id && existing.client_id && existing.client_id === payload.client_id);
+          if (!samePatient && !sameClient) {
+            payload.id = require('crypto').randomUUID();
+            existing = null;
+          }
+        }
+
+        // 2. Check if payload.testId conflicts with an existing test on the server
+        if (payload.testId) {
+          const conflictTest = await Test.findOne({ testId: payload.testId });
+          if (conflictTest) {
+            // If conflictTest is NOT the same test record we are updating (different ID or different patient)
+            if (!existing || existing.id !== conflictTest.id || String(conflictTest.patient) !== String(payload.patient)) {
+              // Collision detected! Automatically assign the next available unique testId
+              payload.testId = await getNextUniqueTestId(prefix);
+            }
+          }
+        }
+
         if (existing) {
           Object.assign(existing, payload);
           await existing.save();
@@ -979,7 +1019,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const bloodItems = copyRequested.filter(isBloodChem);
       if (bloodItems.length > 1) {
         const prefix = getPrefixForLabel('Blood Chemistry');
-        const tid = getNextTestId(prefix);
+        const tid = await getNextUniqueTestId(prefix);
         const payload = {
           testId: tid,
           patient,
@@ -1005,7 +1045,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       // Create individual tests for remaining requested items
       for (const rt of copyRequested) {
         const prefix = getPrefixForLabel(rt.label || rt.key || 'T');
-        const tid = getNextTestId(prefix);
+        const tid = await getNextUniqueTestId(prefix);
         const payload = {
           testId: tid,
           patient,
@@ -1045,7 +1085,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       const forSendOutSingle = req.body && (req.body.forSendOut === '1' || req.body.forSendOut === 'on' || req.body.forSendOut === 'true');
       let prefix = getPrefixForLabel(testType || 'T');
       if (forSendOutSingle) prefix = 'SO';
-      const tid = getNextTestId(prefix);
+      const tid = await getNextUniqueTestId(prefix);
       const payload = {
         testId: tid,
         patient,
@@ -1064,10 +1104,10 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
       // Add defensive logging to help debug missing form fields in production.
       try {
         console.log('DEBUG POST /tests - single-path payload check, forSendOut raw=', req.body && req.body.forSendOut);
-      } catch (e) {}
+      } catch (e) { }
       if (!requestedTestsDetailed.length && forSendOutSingle) {
         const amtRaw = req.body['amount_sendout'];
-        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g,'')) : 0;
+        const amt = amtRaw ? parseFloat(String(amtRaw).replace(/,/g, '')) : 0;
         const remark = req.body['remark_sendout'] || '';
         payload.requestedTests = [{ key: 'For Send Out', label: 'For Send Out', amount: isNaN(amt) ? 0 : amt, lab: 'external', area: 'Sendout', remarks: remark }];
         payload.awaitingOnly = awaitingOnly;
@@ -1107,7 +1147,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
     } catch (e) { console.warn('SSE emit failed', e); }
 
     // If this request is from the standalone sync engine, return JSON with created ids + client_id
-    if (req.headers['x-lis-sync-email'] || req.headers['x-lis-sync-hash']) {
+    if (req.headers['x-lis-sync-email'] || req.headers['x-lis-sync-hash'] || req.headers['x-lis-sync-replay']) {
       const created = createdTests.map(ct => ({ id: ct.id, testId: ct.testId || null, client_id: ct.client_id || null }));
       return res.json(created);
     }
@@ -1155,7 +1195,7 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
         if (refUrl.pathname !== '/tests/new') {
           returnTo = refUrl.pathname + (refUrl.search || '');
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // If still no returnTo, check if a patient was selected/assigned: return to that patient; otherwise /tests
@@ -1195,14 +1235,14 @@ router.post('/', requireAuth, canAccessPatient, async (req, res) => {
 
     return res.redirect(returnTo);
 
-    } catch (error) {
+  } catch (error) {
     console.error('Create test error:', error);
     req.flash('error_msg', 'Error creating test');
-  let patients = await Patient.find({});
-  console.log('GET /tests/:id/edit - patients type:', typeof patients, 'isArray:', Array.isArray(patients));
-  if (Array.isArray(patients)) patients.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
-  const Template = require('../models/Template');
-  let templates = await Template.find({ isActive: true });
+    let patients = await Patient.find({});
+    console.log('GET /tests/:id/edit - patients type:', typeof patients, 'isArray:', Array.isArray(patients));
+    if (Array.isArray(patients)) patients.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
+    const Template = require('../models/Template');
+    let templates = await Template.find({ isActive: true });
     res.render('tests/new', {
       title: 'Create New Test',
       test: req.body,
@@ -1264,7 +1304,7 @@ router.get('/:id/results', requireAuth, canAccessPatient, async (req, res) => {
       urinalysis: /urinalysis/i.test(tt),
       lipid: /(lipid|lipid\s*profile|blood\s*chemistry\s*-?\s*lipid|blood\s*chemistry\s*lipid\s*profile|blood\s*chemistry\s*lipid)/i.test(tt),
       electrolytes: /(electrolyte|electrolytes|sodium|potassium|chloride)/i.test(tt),
-        blood_sugar: /(blood sugar|blood-sugar|sugar|fbs|rbs|1st hour|2nd hour)/i.test(tt),
+      blood_sugar: /(blood sugar|blood-sugar|sugar|fbs|rbs|1st hour|2nd hour)/i.test(tt),
       hematology: /hemato|hematology|cbc/i.test(tt),
       blood_typing: /(blood\s*typing|blood-typing|bloodtyping)/i.test(tt),
       serology: /serol|serology/i.test(tt),
@@ -1275,7 +1315,7 @@ router.get('/:id/results', requireAuth, canAccessPatient, async (req, res) => {
       dengue: /dengue/i.test(tt),
       pt: /\b(?:pt|prothrombin|pt-aptt|ptaptt)\b/i.test(tt),
       blood_chem: /(blood\s*chemistry|blood-chemistry|blood\s*chem|(?:bun|creat|creatinine))/i.test(tt),
-        echocardiography: /(echo|echocardiograph|echocardiography|2d\s*echo|2decho)/i.test(tt),
+      echocardiography: /(echo|echocardiograph|echocardiography|2d\s*echo|2decho)/i.test(tt),
       ultrasound: /(ultra|ultrasound)/i.test(tt),
       ultrasound_abd: /(ultrasound[-\s]?abd[-\s]?kubp[-\s]?hbt)/i.test(tt),
       ultrasound_transvaginal: /(ultrasound[-\s]?transvaginal|transvaginal)/i.test(tt),
@@ -1303,7 +1343,7 @@ router.get('/:id/results', requireAuth, canAccessPatient, async (req, res) => {
       } else if (hasBiophysical) {
         checks.ultrasound_biophysical = true;
       }
-    } catch (e) {}
+    } catch (e) { }
     console.log(`DEBUG GET /tests/${req.params.id}/results - testType='${tt}', checks=`, checks);
     if (!tt || !Object.values(checks).some(Boolean)) {
       console.error(`UNSUPPORTED results entry request for test ${req.params.id} - testType='${tt}'`, { checks });
@@ -1809,12 +1849,12 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
     } else if (/(hba1c|hb\s*a1c|hb-a1c|hba\s*1c)/i.test(test.testType)) {
       // Single-analyte HbA1c
       const raw = (req.body.hba1c || '').toString().trim();
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function parseRange(ref){ if(!ref) return null; const m=String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if(m) return {min:parseFloat(m[1]), max:parseFloat(m[2]), display:m[1]+'-'+m[2]}; const m2=String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if(m2) return {min:parseFloat(m2[1]), max:NaN, display:m2[1]}; return null }
-      function flagNum(n,min,max){ if(n===null) return ''; if(typeof min==='number' && !isNaN(min) && n<min) return 'L'; if(typeof max==='number' && !isNaN(max) && n>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function parseRange(ref) { if (!ref) return null; const m = String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if (m) return { min: parseFloat(m[1]), max: parseFloat(m[2]), display: m[1] + '-' + m[2] }; const m2 = String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if (m2) return { min: parseFloat(m2[1]), max: NaN, display: m2[1] }; return null }
+      function flagNum(n, min, max) { if (n === null) return ''; if (typeof min === 'number' && !isNaN(min) && n < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && n > max) return 'H'; return '' }
       const num = toNum(raw);
       const refRaw = (req.body.hba1c_ref || req.body.reference || '').toString().trim();
-      const ref = parseRange(refRaw) || {min:4.00, max:6.50, display:'4.00-6.50'};
+      const ref = parseRange(refRaw) || { min: 4.00, max: 6.50, display: '4.00-6.50' };
       resultsObj = {};
       resultsObj.hba1c = raw;
       resultsObj.hba1c_numeric = num;
@@ -1829,11 +1869,11 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       const kRefRaw = (req.body.potassium_ref || req.body.k_ref || '').toString().trim();
       const clRefRaw = (req.body.chloride_ref || req.body.cl_ref || '').toString().trim();
 
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function parseRange(ref){ if(!ref) return null; const m=String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if(m) return {min:parseFloat(m[1]), max:parseFloat(m[2]), display:m[1]+'-'+m[2]}; const m2=String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if(m2) return {min:parseFloat(m2[1]), max:NaN, display:m2[1]}; return null }
-      function flagNum(n,min,max){ if(n===null) return ''; if(typeof min==='number' && !isNaN(min) && n<min) return 'L'; if(typeof max==='number' && !isNaN(max) && n>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function parseRange(ref) { if (!ref) return null; const m = String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if (m) return { min: parseFloat(m[1]), max: parseFloat(m[2]), display: m[1] + '-' + m[2] }; const m2 = String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if (m2) return { min: parseFloat(m2[1]), max: NaN, display: m2[1] }; return null }
+      function flagNum(n, min, max) { if (n === null) return ''; if (typeof min === 'number' && !isNaN(min) && n < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && n > max) return 'H'; return '' }
 
-      const defaults = { sodium:{min:135,max:145,display:'135-145'}, potassium:{min:3.5,max:5.1,display:'3.5-5.1'}, chloride:{min:98,max:107,display:'98-107'} };
+      const defaults = { sodium: { min: 135, max: 145, display: '135-145' }, potassium: { min: 3.5, max: 5.1, display: '3.5-5.1' }, chloride: { min: 98, max: 107, display: '98-107' } };
 
       const sNum = toNum(sRaw);
       const kNum = toNum(kRaw);
@@ -1845,19 +1885,19 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
 
       resultsObj = {};
       if (sRaw || sNum !== null) {
-        resultsObj.sodium = sRaw || (sNum!==null?String(sNum):'');
+        resultsObj.sodium = sRaw || (sNum !== null ? String(sNum) : '');
         resultsObj.sodium_numeric = sNum;
         resultsObj.sodium_flag = (req.body.sodium_flag || flagNum(sNum, sRef.min, sRef.max));
         resultsObj.sodium_ref = sRef.display || '';
       }
       if (kRaw || kNum !== null) {
-        resultsObj.potassium = kRaw || (kNum!==null?String(kNum):'');
+        resultsObj.potassium = kRaw || (kNum !== null ? String(kNum) : '');
         resultsObj.potassium_numeric = kNum;
         resultsObj.potassium_flag = (req.body.potassium_flag || flagNum(kNum, kRef.min, kRef.max));
         resultsObj.potassium_ref = kRef.display || '';
       }
       if (clRaw || clNum !== null) {
-        resultsObj.chloride = clRaw || (clNum!==null?String(clNum):'');
+        resultsObj.chloride = clRaw || (clNum !== null ? String(clNum) : '');
         resultsObj.chloride_numeric = clNum;
         resultsObj.chloride_flag = (req.body.chloride_flag || flagNum(clNum, clRef.min, clRef.max));
         resultsObj.chloride_ref = clRef.display || '';
@@ -1873,11 +1913,11 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       const firstRefRaw = (req.body.firstHour_ref || req.body.firstHourRef || '').toString().trim();
       const secondRefRaw = (req.body.secondHour_ref || req.body.secondHourRef || '').toString().trim();
 
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function parseRange(ref){ if(!ref) return null; const m=String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if(m) return {min:parseFloat(m[1]), max:parseFloat(m[2]), display:m[1]+'-'+m[2]}; const m2=String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if(m2) return {min:parseFloat(m2[1]), max:NaN, display:m2[1]}; return null }
-      function flagNum(n,min,max){ if(n===null) return ''; if(typeof min==='number' && !isNaN(min) && n<min) return 'L'; if(typeof max==='number' && !isNaN(max) && n>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function parseRange(ref) { if (!ref) return null; const m = String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if (m) return { min: parseFloat(m[1]), max: parseFloat(m[2]), display: m[1] + '-' + m[2] }; const m2 = String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if (m2) return { min: parseFloat(m2[1]), max: NaN, display: m2[1] }; return null }
+      function flagNum(n, min, max) { if (n === null) return ''; if (typeof min === 'number' && !isNaN(min) && n < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && n > max) return 'H'; return '' }
 
-      const defaults = { fbs:{min:70,max:110,display:'70-110'}, rbs:{min:80,max:130,display:'80-130'}, firstHour:{min:90,max:140,display:'90-140'}, secondHour:{min:80,max:120,display:'80-120'} };
+      const defaults = { fbs: { min: 70, max: 110, display: '70-110' }, rbs: { min: 80, max: 130, display: '80-130' }, firstHour: { min: 90, max: 140, display: '90-140' }, secondHour: { min: 80, max: 120, display: '80-120' } };
 
       const fbsNum = toNum(fbsRaw);
       const rbsNum = toNum(rbsRaw);
@@ -1891,25 +1931,25 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
 
       resultsObj = {};
       if (fbsRaw || fbsNum !== null) {
-        resultsObj.fbs = fbsRaw || (fbsNum!==null?String(fbsNum):'');
+        resultsObj.fbs = fbsRaw || (fbsNum !== null ? String(fbsNum) : '');
         resultsObj.fbs_numeric = fbsNum;
         resultsObj.fbs_flag = (req.body.fbs_flag || flagNum(fbsNum, fbsRef.min, fbsRef.max));
         resultsObj.fbs_ref = fbsRef.display || '';
       }
       if (rbsRaw || rbsNum !== null) {
-        resultsObj.rbs = rbsRaw || (rbsNum!==null?String(rbsNum):'');
+        resultsObj.rbs = rbsRaw || (rbsNum !== null ? String(rbsNum) : '');
         resultsObj.rbs_numeric = rbsNum;
         resultsObj.rbs_flag = (req.body.rbs_flag || flagNum(rbsNum, rbsRef.min, rbsRef.max));
         resultsObj.rbs_ref = rbsRef.display || '';
       }
       if (firstRaw || firstNum !== null) {
-        resultsObj.firstHour = firstRaw || (firstNum!==null?String(firstNum):'');
+        resultsObj.firstHour = firstRaw || (firstNum !== null ? String(firstNum) : '');
         resultsObj.firstHour_numeric = firstNum;
         resultsObj.firstHour_flag = (req.body.firstHour_flag || flagNum(firstNum, firstRef.min, firstRef.max));
         resultsObj.firstHour_ref = firstRef.display || '';
       }
       if (secondRaw || secondNum !== null) {
-        resultsObj.secondHour = secondRaw || (secondNum!==null?String(secondNum):'');
+        resultsObj.secondHour = secondRaw || (secondNum !== null ? String(secondNum) : '');
         resultsObj.secondHour_numeric = secondNum;
         resultsObj.secondHour_flag = (req.body.secondHour_flag || flagNum(secondNum, secondRef.min, secondRef.max));
         resultsObj.secondHour_ref = secondRef.display || '';
@@ -1919,21 +1959,21 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       const creatRaw = (req.body.creatinine || req.body.crea || '').toString().trim();
       const bunRaw = (req.body.bun || '').toString().trim();
 
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function flagNum(n,min,max){ if(n===null) return ''; if(typeof min==='number' && !isNaN(min) && n<min) return 'L'; if(typeof max==='number' && !isNaN(max) && n>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function flagNum(n, min, max) { if (n === null) return ''; if (typeof min === 'number' && !isNaN(min) && n < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && n > max) return 'H'; return '' }
 
       const creatNum = toNum(creatRaw);
       const bunNum = toNum(bunRaw);
 
       resultsObj = {};
       if (creatRaw || creatNum !== null) {
-        resultsObj.creatinine = creatRaw || (creatNum!==null?String(creatNum):'');
+        resultsObj.creatinine = creatRaw || (creatNum !== null ? String(creatNum) : '');
         resultsObj.creatinine_numeric = creatNum;
         resultsObj.creatinine_flag = (req.body.creatinine_flag || flagNum(creatNum, 0.5, 1.0));
         resultsObj.creatinine_ref = '0.50-1.00';
       }
       if (bunRaw || bunNum !== null) {
-        resultsObj.bun = bunRaw || (bunNum!==null?String(bunNum):'');
+        resultsObj.bun = bunRaw || (bunNum !== null ? String(bunNum) : '');
         resultsObj.bun_numeric = bunNum;
         resultsObj.bun_flag = (req.body.bun_flag || flagNum(bunNum, 4.67, 23.36));
         resultsObj.bun_ref = '4.67-23.36';
@@ -1944,16 +1984,16 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
     } else if (/(albumin|alb)/i.test(test.testType)) {
       // Simple ALB entry: single analyte with optional reference
       const albRaw = (req.body.alb || req.body.ALB || '').toString().trim();
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function parseRange(ref){ if(!ref) return null; const m=String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if(m) return {min:parseFloat(m[1]), max:parseFloat(m[2]), display:m[1]+'-'+m[2]}; const m2=String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if(m2) return {min:parseFloat(m2[1]), max:NaN, display:m2[1]}; return null }
-      function flagNum(n,min,max){ if(n===null) return ''; if(typeof min==='number' && !isNaN(min) && n<min) return 'L'; if(typeof max==='number' && !isNaN(max) && n>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function parseRange(ref) { if (!ref) return null; const m = String(ref).match(/([0-9]+(?:\.[0-9]+)?)\s*[\-–—]\s*([0-9]+(?:\.[0-9]+)?)/); if (m) return { min: parseFloat(m[1]), max: parseFloat(m[2]), display: m[1] + '-' + m[2] }; const m2 = String(ref).match(/([0-9]+(?:\.[0-9]+)?)/); if (m2) return { min: parseFloat(m2[1]), max: NaN, display: m2[1] }; return null }
+      function flagNum(n, min, max) { if (n === null) return ''; if (typeof min === 'number' && !isNaN(min) && n < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && n > max) return 'H'; return '' }
 
       const albNum = toNum(albRaw);
       const albRefRaw = (req.body.alb_ref || req.body.albRef || req.body.reference || '').toString().trim();
-      const albRef = parseRange(albRefRaw) || {min:3.00, max:6.00, display:'3.00-6.00'};
+      const albRef = parseRange(albRefRaw) || { min: 3.00, max: 6.00, display: '3.00-6.00' };
       resultsObj = {};
       if (albRaw || albNum !== null) {
-        resultsObj.alb = albRaw || (albNum!==null?String(albNum):'');
+        resultsObj.alb = albRaw || (albNum !== null ? String(albNum) : '');
         resultsObj.alb_numeric = albNum;
         resultsObj.alb_flag = (req.body.alb_flag || flagNum(albNum, albRef.min, albRef.max));
         resultsObj.alb_ref = albRef.display || '';
@@ -2002,8 +2042,8 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       } = req.body;
 
       // small helpers
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
-      function computeFlag(val, min, max){ if(val===null||val===undefined) return ''; if(typeof min==='number' && !isNaN(min) && val<min) return 'L'; if(typeof max==='number' && !isNaN(max) && val>max) return 'H'; return '' }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
+      function computeFlag(val, min, max) { if (val === null || val === undefined) return ''; if (typeof min === 'number' && !isNaN(min) && val < min) return 'L'; if (typeof max === 'number' && !isNaN(max) && val > max) return 'H'; return '' }
 
       resultsObj = {};
 
@@ -2016,22 +2056,22 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
         ldlN = Math.round((cholN - hdlN - (tgN / 5.0)) * 100) / 100;
       }
       if (cholesterol || cholN !== null) {
-        resultsObj.cholesterol = (cholesterol || (cholN!==null?String(cholN):''));
+        resultsObj.cholesterol = (cholesterol || (cholN !== null ? String(cholN) : ''));
         resultsObj.cholesterol_numeric = cholN;
         resultsObj.cholesterol_flag = computeFlag(cholN, 0, 200);
       }
       if (tg || tgN !== null) {
-        resultsObj.tg = (tg || (tgN!==null?String(tgN):''));
+        resultsObj.tg = (tg || (tgN !== null ? String(tgN) : ''));
         resultsObj.tg_numeric = tgN;
         resultsObj.tg_flag = computeFlag(tgN, 60, 150);
       }
       if (hdl || hdlN !== null) {
-        resultsObj.hdl = (hdl || (hdlN!==null?String(hdlN):''));
+        resultsObj.hdl = (hdl || (hdlN !== null ? String(hdlN) : ''));
         resultsObj.hdl_numeric = hdlN;
         resultsObj.hdl_flag = computeFlag(hdlN, 35, 80);
       }
       if ((ldl || ldlN !== null)) {
-        resultsObj.ldl = (ldl || (ldlN!==null?String(ldlN):''));
+        resultsObj.ldl = (ldl || (ldlN !== null ? String(ldlN) : ''));
         resultsObj.ldl_numeric = ldlN;
         resultsObj.ldl_flag = computeFlag(ldlN, 66, 178);
       }
@@ -2042,10 +2082,10 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       const rbsN = toNum(rbs);
       const firstN = toNum(firstHour);
       const secondN = toNum(secondHour);
-      if (fbs || fbsN !== null) { resultsObj.fbs = (fbs || (fbsN!==null?String(fbsN):'')); resultsObj.fbs_numeric = fbsN; }
-      if (rbs || rbsN !== null) { resultsObj.rbs = (rbs || (rbsN!==null?String(rbsN):'')); resultsObj.rbs_numeric = rbsN; }
-      if (firstHour || firstN !== null) { resultsObj.firstHour = (firstHour || (firstN!==null?String(firstN):'')); resultsObj.firstHour_numeric = firstN; }
-      if (secondHour || secondN !== null) { resultsObj.secondHour = (secondHour || (secondN!==null?String(secondN):'')); resultsObj.secondHour_numeric = secondN; }
+      if (fbs || fbsN !== null) { resultsObj.fbs = (fbs || (fbsN !== null ? String(fbsN) : '')); resultsObj.fbs_numeric = fbsN; }
+      if (rbs || rbsN !== null) { resultsObj.rbs = (rbs || (rbsN !== null ? String(rbsN) : '')); resultsObj.rbs_numeric = rbsN; }
+      if (firstHour || firstN !== null) { resultsObj.firstHour = (firstHour || (firstN !== null ? String(firstN) : '')); resultsObj.firstHour_numeric = firstN; }
+      if (secondHour || secondN !== null) { resultsObj.secondHour = (secondHour || (secondN !== null ? String(secondN) : '')); resultsObj.secondHour_numeric = secondN; }
 
       // Renal, liver, electrolytes, albumin, hba1c
       if (uricAcid) resultsObj.uricAcid = String(uricAcid).trim();
@@ -2071,7 +2111,7 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       delete extraFields.pathName;
       delete extraFields.pathLicense;
       delete extraFields.patient;
-      
+
       resultsObj = { ...extraFields, ...resultsObj };
 
       console.log('DEBUG: blood chemistry fallback matched, results keys:', Object.keys(resultsObj));
@@ -2107,7 +2147,7 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
           const allUsers = typeof global.db.getUsers === 'function' ? global.db.getUsers() : [];
           const docUser = allUsers.find(u => u.id === req.body.doctorSelect);
           if (docUser && docUser.role) doctorDesignation = docUser.role;
-        } catch (e) {}
+        } catch (e) { }
       }
       resultsObj.doctorDesignation = doctorDesignation;
 
@@ -2615,13 +2655,13 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
       const contactRaw = (req.body.contact || '').toString().trim();
 
       // parse numeric values when possible
-      function toNum(v){ if (v===undefined||v===null) return null; const s=String(v).trim(); if(s==='') return null; const n=parseFloat(s.replace(/[^0-9.+-eE]/g,'')); return isNaN(n)?null:n }
+      function toNum(v) { if (v === undefined || v === null) return null; const s = String(v).trim(); if (s === '') return null; const n = parseFloat(s.replace(/[^0-9.+-eE]/g, '')); return isNaN(n) ? null : n }
       const weightNum = toNum(weightRaw);
       const heightNum = toNum(heightRaw);
       let bsaVal = (bsaRaw && bsaRaw !== '') ? bsaRaw : '';
 
       // If bsa not provided but weight and height are numeric, compute Mosteller BSA
-      if ((!bsaVal || bsaVal==='') && weightNum !== null && heightNum !== null) {
+      if ((!bsaVal || bsaVal === '') && weightNum !== null && heightNum !== null) {
         const bsaCalc = Math.sqrt((heightNum * weightNum) / 3600);
         if (!isNaN(bsaCalc)) bsaVal = (Math.round(bsaCalc * 100) / 100).toFixed(2);
       }
@@ -2744,9 +2784,9 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
         doctorName: doctorName,
         doctorLicense: doctorLicense,
         doctorDesignation: doctorDesignation,
-        weight: weightRaw || (weightNum!==null?String(weightNum):''),
+        weight: weightRaw || (weightNum !== null ? String(weightNum) : ''),
         weight_numeric: weightNum,
-        height: heightRaw || (heightNum!==null?String(heightNum):''),
+        height: heightRaw || (heightNum !== null ? String(heightNum) : ''),
         height_numeric: heightNum,
         bsa: bsaVal,
         hr: hrRaw,
@@ -2781,7 +2821,7 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
     if (req.body.timeReleased && String(req.body.timeReleased).trim()) {
       try {
         const baseDate = test.testDate ? new Date(test.testDate) : new Date();
-        const dateStr = baseDate.toISOString().slice(0,10); // YYYY-MM-DD
+        const dateStr = baseDate.toISOString().slice(0, 10); // YYYY-MM-DD
         const timeStr = String(req.body.timeReleased).trim(); // expected HH:MM
         const iso = dateStr + 'T' + (timeStr.length === 5 ? (timeStr + ':00') : timeStr);
         const parsed = new Date(iso);
@@ -2827,14 +2867,14 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
         }
         // backward-compat: also try performedBy if present
         if (performedBy) {
-          try { await sigRoutes.applyProfileSignatureIfEnabled(updated, performedBy); } catch (e) {}
+          try { await sigRoutes.applyProfileSignatureIfEnabled(updated, performedBy); } catch (e) { }
         }
       }
     } catch (e) { console.warn('Auto-apply signature failed', e); }
 
     try {
       console.log('Saved results for test', req.params.id, 'results keys:', updated && updated.results ? Object.keys(updated.results) : null);
-    } catch (e) {}
+    } catch (e) { }
 
     // Emit SSE event to notify clients that results were encoded for this test
     try {
@@ -2853,53 +2893,53 @@ router.post('/:id/results', requireAuth, canAccessPatient, upload.single('photoF
 // GET /tests/:id/edit - Edit test form
 router.get('/:id/edit', requireAuth, canAccessPatient, async (req, res) => {
   try {
-  const test = await Test.findById(req.params.id);
-  let patients = await Patient.find({});
-  if (Array.isArray(patients)) patients.sort((a,b) => (a.lastName || '').localeCompare(b.lastName || ''));
+    const test = await Test.findById(req.params.id);
+    let patients = await Patient.find({});
+    if (Array.isArray(patients)) patients.sort((a, b) => (a.lastName || '').localeCompare(b.lastName || ''));
 
-  // load templates for test types (file DB)
-  const Template = require('../models/Template');
-  let templates = await Template.find({ isActive: true });
-  // append static result templates
-  try {
-    const resultsDir = path.join(__dirname, '..', 'views', 'reports', 'results');
-    const allowed = [
-      'fecalysis.ejs',
-      'esr.ejs',
-      'ct-bt.ejs',
-      'urinalysis.ejs',
-      'blood-typing.ejs',
-      'pregnancy-test.ejs',
-      'dengue-duo.ejs',
-      'blood-chemistry.ejs',
-      'pt-aptt.ejs',
-      'xray.ejs',
-      'ecg.ejs',
-      'hematology.ejs',
-      'serology.ejs',
-      'echocardiography-2d.ejs',
-      'drugtest.ejs'
-    ];
-    const files = fs.readdirSync(resultsDir).filter(f => allowed.includes(f));
-    const staticTemplates = files.map(f => {
-      if (f === 'drugtest.ejs') return { name: 'Drug Test', testType: 'drugtest' };
-      if (f === 'blood-chemistry-bun-crea.ejs') {
-        return { name: 'Blood Chemistry - BUN/Crea', testType: 'BUN/Creat' };
-      }
-      if (f === 'blood-chemistry-sgpt-sgot.ejs') {
-        return { name: 'Blood Chemistry - SGPT/SGOT', testType: 'Blood Chemistry - SGPT/SGOT' };
-      }
-      if (f === 'xray.ejs') {
-        return { name: 'X-ray', testType: 'X-ray' };
-      }
-      const name = f.replace('.ejs', '').replace(/-/g, ' ');
-      return { name: name.charAt(0).toUpperCase() + name.slice(1), testType: name };
-    });
-    staticTemplates.push({ name: 'Ultrasound', testType: 'Ultrasound' });
-    templates = templates.concat(staticTemplates);
-  } catch (e) {
-    // ignore
-  }
+    // load templates for test types (file DB)
+    const Template = require('../models/Template');
+    let templates = await Template.find({ isActive: true });
+    // append static result templates
+    try {
+      const resultsDir = path.join(__dirname, '..', 'views', 'reports', 'results');
+      const allowed = [
+        'fecalysis.ejs',
+        'esr.ejs',
+        'ct-bt.ejs',
+        'urinalysis.ejs',
+        'blood-typing.ejs',
+        'pregnancy-test.ejs',
+        'dengue-duo.ejs',
+        'blood-chemistry.ejs',
+        'pt-aptt.ejs',
+        'xray.ejs',
+        'ecg.ejs',
+        'hematology.ejs',
+        'serology.ejs',
+        'echocardiography-2d.ejs',
+        'drugtest.ejs'
+      ];
+      const files = fs.readdirSync(resultsDir).filter(f => allowed.includes(f));
+      const staticTemplates = files.map(f => {
+        if (f === 'drugtest.ejs') return { name: 'Drug Test', testType: 'drugtest' };
+        if (f === 'blood-chemistry-bun-crea.ejs') {
+          return { name: 'Blood Chemistry - BUN/Crea', testType: 'BUN/Creat' };
+        }
+        if (f === 'blood-chemistry-sgpt-sgot.ejs') {
+          return { name: 'Blood Chemistry - SGPT/SGOT', testType: 'Blood Chemistry - SGPT/SGOT' };
+        }
+        if (f === 'xray.ejs') {
+          return { name: 'X-ray', testType: 'X-ray' };
+        }
+        const name = f.replace('.ejs', '').replace(/-/g, ' ');
+        return { name: name.charAt(0).toUpperCase() + name.slice(1), testType: name };
+      });
+      staticTemplates.push({ name: 'Ultrasound', testType: 'Ultrasound' });
+      templates = templates.concat(staticTemplates);
+    } catch (e) {
+      // ignore
+    }
 
     if (!test) {
       req.flash('error_msg', 'Test not found');
@@ -2972,9 +3012,9 @@ router.put('/:id', requireAuth, canAccessPatient, async (req, res) => {
       if (updateData && updateData.results && Object.keys(updateData.results).length) {
         try { sseEmitter.emit('update', { action: 'result_encoded', testId: test.testId, status: test.status, patient: test.patient, time: (new Date()).toISOString() }); } catch (e) { console.warn('SSE emit (result_encoded) failed', e); }
       } else {
-        try { sseEmitter.emit('update', { action: 'test_updated', testId: test.testId, status: test.status, patient: test.patient, time: (new Date()).toISOString(), message: `Test #${test.testId} updated` }); } catch (e) {}
+        try { sseEmitter.emit('update', { action: 'test_updated', testId: test.testId, status: test.status, patient: test.patient, time: (new Date()).toISOString(), message: `Test #${test.testId} updated` }); } catch (e) { }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     req.flash('success_msg', `Test ${test.testId} updated successfully!`);
     res.redirect(`/tests/${req.params.id}`);
@@ -3003,7 +3043,7 @@ router.delete('/:id', requireAuth, canAccessPatient, async (req, res) => {
         time: (new Date()).toISOString(),
         message: `🗑️ Test #${test.testId} deleted`
       });
-    } catch (e) {}
+    } catch (e) { }
 
     req.flash('success_msg', 'Test deleted successfully');
     res.redirect('/tests');

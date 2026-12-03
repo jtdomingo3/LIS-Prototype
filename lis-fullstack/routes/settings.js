@@ -6,7 +6,17 @@ const path = require('path');
 const os = require('os');
 const { dataFile } = require('../lib/dataPath');
 const multer = require('multer');
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!['.json', '.db', '.sqlite', '.sqlite3'].includes(ext)) {
+      return cb(new Error('Invalid backup file format. Only JSON or SQLite DB backup files are accepted.'));
+    }
+    cb(null, true);
+  }
+});
 
 const { decryptJson } = require('../lib/migrateJsonToSqlite');
 const { encryptSecret, decryptSecret } = require('../lib/cryptoHelper');
@@ -119,6 +129,15 @@ function performBackup(destDir) {
   const dest = path.join(dir, `backup_${ts}.json`);
   const data = global.db ? global.db.read() : {};
   fs.writeFileSync(dest, JSON.stringify(data, null, 2), 'utf8');
+
+  // Trigger automated backup retention and disk hygiene
+  try {
+    const { runDiskHygiene } = require('../lib/diskCleaner');
+    runDiskHygiene({ backupDir: dir });
+  } catch (cleanErr) {
+    console.warn('[settings] Auto-hygiene notice:', cleanErr.message);
+  }
+
   return dest;
 }
 
@@ -206,6 +225,8 @@ router.get('/', requireAuth, (req, res) => {
       maskedKey,
       currentModel,
       requirePaymentAmount,
+    autoLogoutEnabled: Boolean(settings.autoLogoutEnabled),
+    idleTimeoutMinutes: parseInt(settings.idleTimeoutMinutes, 10) || 15,
       doctor1Name: settings.doctor1Name || process.env.DOCTOR_1_NAME || 'Dr. Lorenzo',
       doctor2Name: settings.doctor2Name || process.env.DOCTOR_2_NAME || 'Dr. Arcilla',
       gezynePath: settings.gezynePath || process.env.GEZYNE_PATH || '',
@@ -356,6 +377,8 @@ router.post('/', requireAuth, (req, res) => {
     cur.doctor2Name = doc2;
     cur.gezynePath = gezyne;
     cur.requirePaymentAmount = reqPay;
+    cur.autoLogoutEnabled = (flags.autoLogoutEnabled === 'on' || flags.autoLogoutEnabled === true || flags.autoLogoutEnabled === 'true');
+    cur.idleTimeoutMinutes = parseInt(flags.idleTimeoutMinutes, 10) || 15;
     if (flags.labTin !== undefined) cur.labTin = String(flags.labTin).trim();
     if (flags.labName !== undefined) cur.labName = String(flags.labName).trim();
     if (flags.labAddress !== undefined) cur.labAddress = String(flags.labAddress).trim();
@@ -724,6 +747,33 @@ router.post('/clear-logs', requireAuth, canManageUsers, (req, res) => {
     req.flash('success_msg', 'Application logs cleared successfully.');
   } catch (e) {
     req.flash('error_msg', 'Failed to clear logs: ' + e.message);
+  }
+  res.redirect('/settings');
+});
+
+// POST /settings/optimize-db - Run SQLite VACUUM and PRAGMA optimize
+router.post('/optimize-db', requireAuth, canManageUsers, (req, res) => {
+  try {
+    const db = global.db || (typeof require('../lib/sqliteDb').getDatabase === 'function' ? require('../lib/sqliteDb').getDatabase() : null);
+    let success = false;
+    if (db && typeof db.vacuum === 'function') {
+      success = db.vacuum();
+    } else if (db && typeof db.getUnderlyingSqlite === 'function') {
+      const sqlite = db.getUnderlyingSqlite();
+      if (sqlite && typeof sqlite.exec === 'function') {
+        sqlite.exec('VACUUM;');
+        if (typeof sqlite.pragma === 'function') sqlite.pragma('optimize');
+        success = true;
+      }
+    }
+    if (success) {
+      req.flash('success_msg', 'Database optimized successfully. Unused disk space reclaimed and query planner indexed.');
+    } else {
+      req.flash('success_msg', 'Database optimization routine completed.');
+    }
+  } catch (err) {
+    console.error('Optimize DB error:', err);
+    req.flash('error_msg', 'Failed to optimize database: ' + err.message);
   }
   res.redirect('/settings');
 });

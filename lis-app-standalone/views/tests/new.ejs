@@ -329,6 +329,223 @@
       padding: 10px 12px;
     }
   }
+
+  /* ── Dark Mode Support for Test Assignment & Packages ── */
+  [data-theme="dark"] .test-order-layout {
+    background: #111827 !important;
+    border-color: #1f293d !important;
+  }
+  [data-theme="dark"] .test-order-layout div[style*="background: #ffffff"],
+  [data-theme="dark"] .test-order-layout div[style*="background:#ffffff"] {
+    background: #111827 !important;
+    border-color: #1f293d !important;
+  }
+  [data-theme="dark"] .test-item-card {
+    background: #0b0f19 !important;
+    border: 1px solid #1f293d !important;
+  }
+  [data-theme="dark"] .test-item-card span {
+    color: #f8fafc !important;
+  }
+  [data-theme="dark"] .test-item-card:hover {
+    background: #162032 !important;
+    border-color: #10b981 !important;
+  }
+  [data-theme="dark"] .test-item-card.selected,
+  [data-theme="dark"] .test-item-card:has(input:checked) {
+    background: #06281e !important;
+    border-color: #10b981 !important;
+  }
+  [data-theme="dark"] .test-item-card:has(input:checked) span {
+    color: #6ee7b7 !important;
+  }
+  [data-theme="dark"] .test-item-card input.test-qty,
+  [data-theme="dark"] .test-item-card input.test-amount,
+  [data-theme="dark"] .test-item-card textarea.test-remark {
+    background: #0b0f19 !important;
+    border: 1px solid #1f293d !important;
+    color: #f8fafc !important;
+  }
+  [data-theme="dark"] .test-nav-tabs {
+    border-bottom-color: #1f293d !important;
+  }
+  [data-theme="dark"] .test-tab-btn {
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] .test-tab-btn:hover {
+    color: #f8fafc !important;
+    background: #162032 !important;
+  }
+  [data-theme="dark"] .test-tab-btn.active {
+    color: #10b981 !important;
+    border-bottom-color: #10b981 !important;
+    background: #06281e !important;
+  }
+  [data-theme="dark"] .tab-badge {
+    background: #064e3b !important;
+    color: #a7f3d0 !important;
+    border-color: #10b981 !important;
+  }
+  [data-theme="dark"] #tabSubNotice {
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] #backButtonCatalog {
+    background: #0b0f19 !important;
+    border-color: #1f293d !important;
+    color: #cbd5e1 !important;
+  }
+  [data-theme="dark"] .test-order-sticky-header {
+    background: #111827 !important;
+    border: 1px solid #1f293d !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+  }
+  [data-theme="dark"] .test-order-sticky-header span {
+    color: #cbd5e1 !important;
+  }
+  [data-theme="dark"] .status-toggle-btn {
+    background: #0b0f19 !important;
+    border: 1.5px solid #1f293d !important;
+    color: #cbd5e1 !important;
+  }
+  [data-theme="dark"] .status-toggle-btn:hover {
+    background: #162032 !important;
+    border-color: #10b981 !important;
+    color: #f8fafc !important;
+  }
+  [data-theme="dark"] .status-toggle-btn.active {
+    background: #10b981 !important;
+    border-color: #10b981 !important;
+    color: #ffffff !important;
+  }
+  [data-theme="dark"] #discountStatusBadge {
+    background: #0b0f19 !important;
+    border: 1px solid #1f293d !important;
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] .pkg-card {
+    background: #111827 !important;
+    border: 2px solid #1f293d !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+  }
+  [data-theme="dark"] .pkg-card:hover {
+    background: #172033 !important;
+    border-color: #10b981 !important;
+  }
+  [data-theme="dark"] .pkg-card.selected {
+    background: #06281e !important;
+    border-color: #10b981 !important;
+    box-shadow: 0 4px 18px rgba(16, 185, 129, 0.25) !important;
+  }
+  [data-theme="dark"] .pkg-item {
+    color: #cbd5e1 !important;
+  }
+  [data-theme="dark"] .pkg-extra-item {
+    color: #38bdf8 !important;
+  }
+  [data-theme="dark"] .pkg-ua-badge.free {
+    background: #064e3b !important;
+    color: #a7f3d0 !important;
+    border: 1px solid #10b981 !important;
+  }
+  [data-theme="dark"] .pkg-ua-badge.paid {
+    background: #451a03 !important;
+    color: #fde68a !important;
+    border: 1px solid #d97706 !important;
+  }
+  [data-theme="dark"] .pkg-ua-badge[style*="#f8fafc"],
+  [data-theme="dark"] .pkg-ua-badge[style*="f8fafc"] {
+    background: #0b0f19 !important;
+    border: 1px dashed #334155 !important;
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] .pkg-btn-select {
+    background: #0b0f19 !important;
+    border-color: #1f293d !important;
+    color: #cbd5e1 !important;
+  }
+  [data-theme="dark"] .pkg-card.selected .pkg-btn-select {
+    background: #10b981 !important;
+    border-color: #10b981 !important;
+    color: #ffffff !important;
+  }
+  [data-theme="dark"] .pkg-card button[title="Edit Package"] {
+    background: #0b0f19 !important;
+    border-color: #1f293d !important;
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] .pkg-card div[style*="border-top"] {
+    border-top-color: #1f293d !important;
+  }
+  [data-theme="dark"] .pkg-card div[style*="border-top"] span:first-child {
+    color: #94a3b8 !important;
+  }
+  [data-theme="dark"] .pkg-card div[style*="border-top"] span:last-child {
+    color: #f8fafc !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#faf5ff"],
+  [data-theme="dark"] .test-order-grid div[style*="faf5ff"] {
+    background: #1a102a !important;
+    border-color: #6b21a8 !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#faf5ff"] span,
+  [data-theme="dark"] .test-order-grid div[style*="faf5ff"] span {
+    color: #c084fc !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#f0f9ff"],
+  [data-theme="dark"] .test-order-grid div[style*="f0f9ff"] {
+    background: #0c1f38 !important;
+    border-color: #0369a1 !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#f0f9ff"] > div:first-child,
+  [data-theme="dark"] .test-order-grid div[style*="f0f9ff"] > div:first-child {
+    color: #38bdf8 !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#f0f9ff"] label,
+  [data-theme="dark"] .test-order-grid div[style*="f0f9ff"] label {
+    background: #111827 !important;
+    border-color: #1f293d !important;
+    color: #e2e8f0 !important;
+  }
+  [data-theme="dark"] .test-order-grid div[style*="#f0f9ff"] label:hover,
+  [data-theme="dark"] .test-order-grid div[style*="f0f9ff"] label:hover {
+    background: #162032 !important;
+    border-color: #0284c7 !important;
+  }
+  [data-theme="dark"] #pkgModalBackdrop .pkg-modal-dialog {
+    background: #111827 !important;
+    border: 1px solid #1f293d !important;
+    color: #f8fafc !important;
+  }
+  [data-theme="dark"] #pkgModalBackdrop div[style*="#f8fafc"] {
+    background: #0b0f19 !important;
+    border-color: #1f293d !important;
+  }
+  [data-theme="dark"] #pkgModalBackdrop div[style*="#fefce8"] {
+    background: #261a07 !important;
+    border-color: #d97706 !important;
+  }
+  [data-theme="dark"] #pkgModalBackdrop div[style*="#fefce8"] label {
+    color: #fde68a !important;
+  }
+  #deletePkgBtn {
+    transition: all 0.2s ease;
+  }
+  #deletePkgBtn:hover {
+    background: #dc2626 !important;
+    border-color: #b91c1c !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+  }
+  [data-theme="dark"] #deletePkgBtn {
+    background: #dc2626 !important;
+    border-color: #b91c1c !important;
+    color: #ffffff !important;
+  }
+  [data-theme="dark"] #deletePkgBtn:hover {
+    background: #b91c1c !important;
+    border-color: #991b1b !important;
+  }
+
 </style>
 
 <div class="card test-order-layout" style="padding: 24px 28px; border-radius: 16px; box-shadow: 0 4px 18px rgba(0,0,0,0.03); background: #ffffff; border: 1px solid #e2e8f0;">
@@ -422,7 +639,7 @@
               <% if (patients && patients.length) { %>
                 <% patients.forEach(p => { %>
                   <option value="<%= p.id %>" <%= (test.patient && test.patient === p.id) ? 'selected' : '' %> data-age="<%= p.age !== undefined && p.age !== null ? p.age : '' %>" data-dob="<%= p.dateOfBirth || '' %>" data-hmo="<%= p.healthInsuranceConsent ? (p.healthInsuranceProvider || 'Health Card') : '' %>" data-patient-code="<%= p.patientCode || p.patientId || '' %>">
-                    <%= p.lastName %>, <%= p.firstName %> (<%= p.patientId %>)<%= p.healthInsuranceConsent ? ' [💳 ' + (p.healthInsuranceProvider || 'HMO') + ']' : '' %>
+                    <%= p.lastName %>, <%= p.firstName %> (<%= p.patientId %>)<%= p.healthInsuranceConsent ? ' [' + (p.healthInsuranceProvider || 'HMO') + ']' : '' %>
                   </option>
                 <% }) %>
               <% } %>
@@ -436,7 +653,7 @@
                 This patient is enrolled with <strong id="hmoNoticeProvider">HMO</strong>. Standard flow requires an approved LOA before assigning tests.
               </div>
               <div style="margin-top: 6px;">
-                <a id="hmoNoticeLink" href="/healthcard" class="button" style="background: #6366f1; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.82em; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+                <a id="hmoNoticeLink" href="/healthcard" class="button" style="background: #0284c7; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 0.82em; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
                   <span>Go to Health Card Claims (Approve LOA)</span> <i class="fa fa-arrow-right"></i>
                 </a>
               </div>
@@ -604,7 +821,8 @@
       </button>
     </div>
 
-    <form id="pkgEditForm" onsubmit="handleSavePackage(event)" style="display: flex; flex-direction: column; overflow: hidden; margin: 0;">
+    <form id="pkgEditForm" method="POST" onsubmit="handleSavePackage(event)" style="display: flex; flex-direction: column; overflow: hidden; margin: 0;">
+      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
       <input type="hidden" id="editPkgId" name="id" value="" />
       
       <div style="padding: 16px 20px; overflow-y: auto; max-height: calc(90vh - 130px); display: flex; flex-direction: column; gap: 14px;">
@@ -682,16 +900,18 @@
 
       </div>
 
-      <div style="padding: 12px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; align-items: center; justify-content: space-between;">
-        <button type="button" id="deletePkgBtn" onclick="handleDeletePackage()" style="height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; cursor: pointer; font-size: 0.86em; display: none;">
-          <i class="fa fa-trash"></i> Delete
+      <div style="padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <button type="button" id="deletePkgBtn" onclick="handleDeletePackage()" class="button btn-danger" style="display: none; height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; font-size: 0.88em; align-items: center; justify-content: center; gap: 6px; cursor: pointer; flex-shrink: 0; box-sizing: border-box; background: #ef4444; border: 1px solid #dc2626; color: #ffffff;">
+          <i class="fa fa-trash-can"></i>
+          <span>Delete Package</span>
         </button>
-        <div style="display: flex; gap: 8px; margin-left: auto;">
-          <button type="button" onclick="closePackageModal()" class="button btn-secondary" style="height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600; font-size: 0.86em;">
+        <div style="display: flex; gap: 8px; margin-left: auto; align-items: center;">
+          <button type="button" onclick="closePackageModal()" class="button btn-secondary" style="height: 38px; padding: 0 16px; border-radius: 8px; font-weight: 600; font-size: 0.88em; display: inline-flex; align-items: center; justify-content: center;">
             Cancel
           </button>
-          <button type="submit" class="button btn-primary" style="height: 36px; padding: 0 18px; border-radius: 8px; font-weight: 700; font-size: 0.86em;">
-            <i class="fa fa-save"></i> Save Package
+          <button type="submit" class="button btn-primary" style="height: 38px; padding: 0 18px; border-radius: 8px; font-weight: 700; font-size: 0.88em; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+            <i class="fa fa-save"></i>
+            <span>Save Package</span>
           </button>
         </div>
       </div>
@@ -1346,6 +1566,10 @@
 
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+      const confirmModal = document.getElementById('customConfirmModal');
+      if (confirmModal && confirmModal.style.display === 'flex') {
+        return; // Let global confirmation modal handle Escape key
+      }
       closePackageModal();
     }
   });
@@ -1369,7 +1593,15 @@
     const otherTests = [];
     document.querySelectorAll('.edit-other-cb:checked').forEach(cb => otherTests.push(cb.value));
 
+    // Dynamically retrieve the freshest CSRF token available
+    const activeCsrfToken = (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content)
+                         || (typeof window !== 'undefined' && window.__CSRF_TOKEN__)
+                         || (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value)
+                         || (typeof csrfToken !== 'undefined' ? csrfToken : '')
+                         || '';
+
     const payload = {
+      _csrf: activeCsrfToken,
       id: id || undefined,
       name,
       code,
@@ -1386,15 +1618,32 @@
     };
 
     try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      };
+      if (activeCsrfToken) {
+        headers['CSRF-Token'] = activeCsrfToken;
+        headers['X-CSRF-Token'] = activeCsrfToken;
+      }
+
       const res = await fetch('/tests/packages/save', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'CSRF-Token': csrfToken
-        },
+        headers: headers,
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+
+      const contentType = res.headers.get('content-type') || '';
+      let data;
+      if (contentType.includes('application/json')) {
+        data = await res.json();
+      } else {
+        const text = await res.text();
+        throw new Error(res.status === 401 || res.status === 403
+          ? 'Session expired or security token invalid. Please refresh the page.'
+          : (text && text.length < 150 ? text : `Server returned status ${res.status}`));
+      }
       if (data && data.success && data.package) {
         const saved = data.package;
         const idx = testPackagesList.findIndex(p => String(p.id) === String(saved.id));
@@ -1416,32 +1665,79 @@
     }
   }
 
-  async function handleDeletePackage() {
+  function handleDeletePackage() {
     const id = document.getElementById('editPkgId').value;
     if (!id) return;
-    if (!confirm('Are you sure you want to delete this test package?')) return;
 
-    try {
-      const res = await fetch(`/tests/packages/${encodeURIComponent(id)}/delete`, {
-        method: 'POST',
-        headers: {
+    const executeDelete = async () => {
+      const activeCsrfToken = (document.querySelector('meta[name="csrf-token"]') && document.querySelector('meta[name="csrf-token"]').content)
+                           || (typeof window !== 'undefined' && window.__CSRF_TOKEN__)
+                           || (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value)
+                           || (typeof csrfToken !== 'undefined' ? csrfToken : '')
+                           || '';
+
+      try {
+        const headers = {
           'Content-Type': 'application/json',
-          'CSRF-Token': csrfToken
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        };
+        if (activeCsrfToken) {
+          headers['CSRF-Token'] = activeCsrfToken;
+          headers['X-CSRF-Token'] = activeCsrfToken;
         }
-      });
-      const data = await res.json();
-      if (data && data.success) {
-        if (currentActivePackageId === id) {
-          clearActivePackage();
+
+        const res = await fetch(`/tests/packages/${encodeURIComponent(id)}/delete`, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({ _csrf: activeCsrfToken })
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        let data;
+        if (contentType.includes('application/json')) {
+          data = await res.json();
+        } else {
+          const text = await res.text();
+          throw new Error(res.status === 401 || res.status === 403
+            ? 'Session expired or security token invalid. Please refresh the page.'
+            : (text && text.length < 150 ? text : `Server returned status ${res.status}`));
         }
-        testPackagesList = testPackagesList.filter(p => String(p.id) !== String(id));
-        closePackageModal();
-        renderPackageCards();
-      } else {
-        alert(data.error || 'Failed to delete package');
+        if (data && data.success) {
+          if (currentActivePackageId === id) {
+            clearActivePackage();
+          }
+          testPackagesList = testPackagesList.filter(p => String(p.id) !== String(id));
+          closePackageModal();
+          renderPackageCards();
+        } else {
+          alert(data.error || 'Failed to delete package');
+        }
+      } catch (err) {
+        alert('Error deleting package: ' + err.message);
       }
-    } catch (err) {
-      alert('Error deleting package: ' + err.message);
+    };
+
+    const confirmMsg = 'Are you sure you want to delete this test package? This action cannot be undone.';
+    const confirmOptions = {
+      title: 'Confirm Deletion',
+      btnText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      type: 'danger'
+    };
+
+    if (typeof window.openConfirm === 'function') {
+      window.openConfirm(confirmMsg, executeDelete, confirmOptions);
+    } else if (typeof window.showConfirm === 'function') {
+      window.showConfirm(confirmMsg, confirmOptions).then(function(confirmed) {
+        if (confirmed) executeDelete();
+      });
+    } else if (typeof window.showConfirmDialog === 'function') {
+      window.showConfirmDialog(confirmMsg, confirmOptions).then(function(confirmed) {
+        if (confirmed) executeDelete();
+      });
+    } else if (confirm(confirmMsg)) {
+      executeDelete();
     }
   }
 

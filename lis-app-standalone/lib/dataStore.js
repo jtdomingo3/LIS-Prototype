@@ -9,6 +9,23 @@ class DataStore {
     const homedir = (os.homedir ? os.homedir() : process.env.USERPROFILE || '');
     const preferred = path.join(homedir, 'Documents', 'LIS', 'app-sync');
     const alt = path.join(homedir, 'Documents', 'LIS', 'app_sync');
+
+    // Directory migration safety: if preferred DB is missing/empty and alt DB exists with data, migrate it
+    try {
+      if (!fs.existsSync(preferred)) fs.mkdirSync(preferred, { recursive: true });
+      const preferredDbFile = path.join(preferred, 'lis-data.db');
+      const altDbFile = path.join(alt, 'lis-data.db');
+      const preferredStat = fs.existsSync(preferredDbFile) ? fs.statSync(preferredDbFile) : null;
+      const altStat = fs.existsSync(altDbFile) ? fs.statSync(altDbFile) : null;
+
+      if ((!preferredStat || preferredStat.size <= 4096) && altStat && altStat.size > 4096) {
+        console.log(`[DataStore] Migrating legacy app_sync database (${altStat.size} bytes) to app-sync (${preferredStat ? preferredStat.size : 0} bytes)...`);
+        fs.copyFileSync(altDbFile, preferredDbFile);
+      }
+    } catch (migErr) {
+      console.warn('[DataStore] Legacy directory migration check warning:', migErr && migErr.message);
+    }
+
     if (!baseDir) {
       if (fs.existsSync(preferred)) baseDir = preferred;
       else if (fs.existsSync(alt)) baseDir = alt;
@@ -19,8 +36,8 @@ class DataStore {
     this.legacyJsonPath = path.join(this.baseDir, 'data.json');
     this.filePath = this.sqlitePath; // primary storage path
 
-    try { if (!fs.existsSync(this.baseDir)) fs.mkdirSync(this.baseDir, { recursive: true }); } catch (e) {}
-    try { if (!fs.existsSync(alt)) fs.mkdirSync(alt, { recursive: true }); } catch (e) {}
+    try { if (!fs.existsSync(this.baseDir)) fs.mkdirSync(this.baseDir, { recursive: true }); } catch (e) { }
+    try { if (!fs.existsSync(alt)) fs.mkdirSync(alt, { recursive: true }); } catch (e) { }
 
     // Initialize SQLite Database Adapter
     this.db = createDb(this.sqlitePath);
@@ -43,7 +60,7 @@ class DataStore {
       if (!hasJson) return;
 
       if (this.db && this.db._readyPromise && !this.db._isReady) {
-        this.db._readyPromise.then(() => this._autoMigrate()).catch(() => {});
+        this.db._readyPromise.then(() => this._autoMigrate()).catch(() => { });
         return;
       }
 
@@ -141,11 +158,11 @@ class DataStore {
 
   setCollection(name, items, opts = {}) {
     if (!name) return;
-    if (name === 'patients') this.db.savePatients(items);
-    else if (name === 'tests') this.db.saveTests(items);
-    else if (name === 'users') this.db.saveUsers(items);
-    else if (name === 'templates') this.db.saveTemplates(items);
-    else if (name === 'counters') this.db.saveCounters(items);
+    if (name === 'patients') this.db.savePatients(items, opts);
+    else if (name === 'tests') this.db.saveTests(items, opts);
+    else if (name === 'users') this.db.saveUsers(items, opts);
+    else if (name === 'templates') this.db.saveTemplates(items, opts);
+    else if (name === 'counters') this.db.saveCounters(items, opts);
     else if (name === 'inventory' && Array.isArray(items)) {
       if (opts && opts.replace && this.db.getInventory) {
         const incomingIds = new Set(items.map(i => i && (i.id || i._id)).filter(Boolean));
@@ -376,12 +393,15 @@ class DataStore {
     }
   }
 
-  mergeCollection(name, items, idKey = 'id') {
+  mergeCollection(name, items, idKey = 'id', preserveIds = null) {
     if (!Array.isArray(items)) return;
     const startMs = Date.now();
     const dest = this.getCollection(name).slice();
     const map = new Map(dest.map(i => [String(i[idKey]), i]));
-    const deletedIds = []; // Batch deletions for temporary offline IDs replaced by server records
+    const deletedIds = []; // Batch deletions for temporary offline IDs replaced by server records or deleted records
+
+    // Index incoming server IDs
+    const incomingServerIds = new Set(items.map(it => it && String(it[idKey])).filter(Boolean));
 
     // Index local items by client_id to reconcile offline-created records
     const localByClientId = new Map();
@@ -392,6 +412,26 @@ class DataStore {
       }
     }
 
+    // 1. Prune local records that do not exist on the central server,
+    // preserving any records that have pending offline operations in the queue
+    for (const [id, localItem] of map.entries()) {
+      if (!incomingServerIds.has(id)) {
+        const cid = localItem && (localItem.client_id || localItem.clientId);
+        // If this local temp item has already been matched to a server record via client_id, it will be handled below
+        if (cid && incomingServerIds.has(String(cid))) {
+          continue;
+        }
+        // If this record has a pending offline operation in the queue, preserve it
+        if (preserveIds && (preserveIds.has(id) || (cid && preserveIds.has(String(cid))))) {
+          continue;
+        }
+        // Otherwise, this record does not exist on the server (deleted, cancelled, or stale orphan)
+        map.delete(id);
+        deletedIds.push(id);
+      }
+    }
+
+    // 2. Authoritatively upsert incoming server records
     for (const it of items) {
       if (!it || !it[idKey]) continue;
       const itId = String(it[idKey]);
@@ -421,32 +461,32 @@ class DataStore {
     if (this.db && deletedIds.length > 0) {
       const deleteFn =
         name === 'patients' ? this.db.deletePatient :
-        name === 'tests' ? this.db.deleteTest :
-        name === 'users' ? this.db.deleteUser :
-        name === 'templates' ? this.db.deleteTemplate :
-        name === 'inventory' ? this.db.deleteInventory :
-        name === 'inventory_batches' ? this.db.deleteBatch :
-        name === 'inventory_transactions' ? this.db.deleteTransaction :
-        name === 'equipment' ? this.db.deleteEquipment :
-        name === 'equipment_logs' ? this.db.deleteEquipmentLog :
-        name === 'qc_controls' ? this.db.deleteQcControl :
-        name === 'qc_entries' ? this.db.deleteQcEntry :
-        name === 'neqas_records' ? this.db.deleteNeqasRecord :
-        name === 'consultations' ? this.db.deleteConsultation :
-        name === 'expenses' ? this.db.deleteExpense :
-        name === 'revenue_entries' ? this.db.deleteRevenueEntry :
-        name === 'cost_per_test' ? this.db.deleteCostPerTest :
-        name === 'employees' ? this.db.deleteEmployee :
-        name === 'payroll_records' ? this.db.deletePayrollRecord :
-        name === 'hr_documents' ? this.db.deleteHrDocument :
-        name === 'leave_records' ? this.db.deleteLeaveRecord :
-        name === 'dtr_records' ? this.db.deleteDtrRecord :
-        name === 'philhealth_records' ? this.db.deletePhilhealthRecord :
-        name === 'healthcard_records' ? this.db.deleteHealthCardRecord : null;
+          name === 'tests' ? this.db.deleteTest :
+            name === 'users' ? this.db.deleteUser :
+              name === 'templates' ? this.db.deleteTemplate :
+                name === 'inventory' ? this.db.deleteInventory :
+                  name === 'inventory_batches' ? this.db.deleteBatch :
+                    name === 'inventory_transactions' ? this.db.deleteTransaction :
+                      name === 'equipment' ? this.db.deleteEquipment :
+                        name === 'equipment_logs' ? this.db.deleteEquipmentLog :
+                          name === 'qc_controls' ? this.db.deleteQcControl :
+                            name === 'qc_entries' ? this.db.deleteQcEntry :
+                              name === 'neqas_records' ? this.db.deleteNeqasRecord :
+                                name === 'consultations' ? this.db.deleteConsultation :
+                                  name === 'expenses' ? this.db.deleteExpense :
+                                    name === 'revenue_entries' ? this.db.deleteRevenueEntry :
+                                      name === 'cost_per_test' ? this.db.deleteCostPerTest :
+                                        name === 'employees' ? this.db.deleteEmployee :
+                                          name === 'payroll_records' ? this.db.deletePayrollRecord :
+                                            name === 'hr_documents' ? this.db.deleteHrDocument :
+                                              name === 'leave_records' ? this.db.deleteLeaveRecord :
+                                                name === 'dtr_records' ? this.db.deleteDtrRecord :
+                                                  name === 'philhealth_records' ? this.db.deletePhilhealthRecord :
+                                                    name === 'healthcard_records' ? this.db.deleteHealthCardRecord : null;
 
       if (deleteFn) {
         for (const id of deletedIds) {
-          try { deleteFn.call(this.db, id); } catch (_) {}
+          try { deleteFn.call(this.db, id); } catch (_) { }
         }
       }
     }
